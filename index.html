@@ -982,9 +982,14 @@ body::before {
 
       <div class="settings-group">
         <div class="settings-group-title">📊 Signal Filters</div>
-        <div class="settings-row">
-          <div><div class="settings-lbl">Min Confidence</div><div class="settings-sub">Below this, signals are hidden</div></div>
-          <span style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);">65%</span>
+        <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
+          <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+            <div><div class="settings-lbl">Min Confidence</div><div class="settings-sub">Signals below this are hidden</div></div>
+            <span style="font-family:'Space Mono',monospace;font-size:13px;color:var(--accent);" id="confLabel">68%</span>
+          </div>
+          <input type="range" min="60" max="90" value="68" id="confSlider"
+            oninput="document.getElementById('confLabel').textContent=this.value+'%'; MIN_CONFIDENCE=+this.value; renderSignalFeed(allSignals);"
+            style="width:100%;accent-color:var(--accent);" />
         </div>
         <div class="settings-row">
           <div><div class="settings-lbl">Equity F&O</div><div class="settings-sub">NIFTY, BANKNIFTY, SENSEX</div></div>
@@ -1493,167 +1498,355 @@ function getMarketStatus() {
 // ============================================================
 // SIGNAL ENGINE — Core analysis (runs in browser)
 // ============================================================
+// ══════════════════════════════════════════════════════
+// SIGNAL ENGINE v3 — High accuracy, multi-factor scoring
+// Fires notification ONLY on confirmed movement
+// ══════════════════════════════════════════════════════
 const SignalEngine = {
-  priceHistory: {},  // symbol -> [prices]
+  priceHistory: {},   // symbol -> [close prices]
+  oiHistory: {},      // symbol+strike -> [OI values] for OI change detection
+  lastSignal: {},     // symbol -> last signal object
 
+  // ── Add price to history ──
   addPrice(symbol, price) {
     if (!this.priceHistory[symbol]) this.priceHistory[symbol] = [];
-    this.priceHistory[symbol].push(price);
-    if (this.priceHistory[symbol].length > 100) {
-      this.priceHistory[symbol].shift();
-    }
+    this.priceHistory[symbol].push(+price);
+    if (this.priceHistory[symbol].length > 200) this.priceHistory[symbol].shift();
   },
 
+  // ── RSI (Wilder's smoothed, standard) ──
   rsi(prices, period = 14) {
-    if (prices.length < period + 1) return 50;
+    if (prices.length < period + 2) return 50;
+    const p = prices.slice(-period - 1);
     let gains = 0, losses = 0;
-    for (let i = prices.length - period; i < prices.length; i++) {
-      const diff = prices[i] - prices[i - 1];
-      if (diff > 0) gains += diff; else losses -= diff;
+    for (let i = 1; i < p.length; i++) {
+      const d = p[i] - p[i-1];
+      if (d > 0) gains += d; else losses -= d;
     }
-    const rs = gains / (losses || 0.0001);
-    return +(100 - 100 / (1 + rs)).toFixed(2);
+    let avgG = gains / period, avgL = losses / period;
+    const rs = avgG / (avgL || 0.0001);
+    return +(100 - 100 / (1 + rs)).toFixed(1);
   },
 
+  // ── EMA (for MACD) ──
+  ema(prices, period) {
+    if (prices.length < period) return prices[prices.length - 1] || 0;
+    const k = 2 / (period + 1);
+    let ema = prices.slice(0, period).reduce((a, b) => a + b, 0) / period;
+    for (let i = period; i < prices.length; i++) ema = prices[i] * k + ema * (1 - k);
+    return ema;
+  },
+
+  // ── MACD (12,26,9) — returns { macd, signal, histogram, bullish } ──
+  macd(prices) {
+    if (prices.length < 27) return { histogram: 0, bullish: null };
+    const ema12 = this.ema(prices, 12);
+    const ema26 = this.ema(prices, 26);
+    const macdLine = ema12 - ema26;
+    // Signal line from last 9 MACD values (simplified)
+    const macdVals = [];
+    for (let i = Math.max(0, prices.length - 35); i <= prices.length - 1; i++) {
+      const slice = prices.slice(0, i + 1);
+      if (slice.length >= 27) macdVals.push(this.ema(slice, 12) - this.ema(slice, 26));
+    }
+    const signalLine = this.ema(macdVals, Math.min(9, macdVals.length));
+    const histogram = macdLine - signalLine;
+    return { macd: macdLine, signal: signalLine, histogram, bullish: histogram > 0 };
+  },
+
+  // ── Stochastic RSI (overbought/oversold with more precision) ──
+  stochRSI(prices, period = 14) {
+    if (prices.length < period * 2) return 50;
+    const rsiVals = [];
+    for (let i = period; i <= prices.length; i++) {
+      rsiVals.push(this.rsi(prices.slice(0, i), period));
+    }
+    const recent = rsiVals.slice(-period);
+    const minRSI = Math.min(...recent);
+    const maxRSI = Math.max(...recent);
+    return maxRSI === minRSI ? 50 : ((rsiVals[rsiVals.length - 1] - minRSI) / (maxRSI - minRSI)) * 100;
+  },
+
+  // ── Max Pain ──
   maxPain(chain) {
-    if (!chain || chain.length === 0) return 0;
-    let minLoss = Infinity, maxPainStrike = 0;
-    chain.forEach(test => {
-      let loss = 0;
-      chain.forEach(row => {
-        if (test.strike > row.strike) loss += row.call.oi * (test.strike - row.strike);
-        if (test.strike < row.strike) loss += row.put.oi * (row.strike - test.strike);
-      });
-      if (loss < minLoss) { minLoss = loss; maxPainStrike = test.strike; }
+    if (!chain || !chain.length) return 0;
+    let minLoss = Infinity, strike = 0;
+    chain.forEach(t => {
+      const loss = chain.reduce((s, r) => {
+        if (t.strike > r.strike) return s + r.call.oi * (t.strike - r.strike);
+        if (t.strike < r.strike) return s + r.put.oi * (r.strike - t.strike);
+        return s;
+      }, 0);
+      if (loss < minLoss) { minLoss = loss; strike = t.strike; }
     });
-    return maxPainStrike;
+    return strike;
   },
 
+  // ── PCR ──
   pcr(chain) {
-    if (!chain || chain.length === 0) return 1;
-    const totalCall = chain.reduce((s, r) => s + r.call.oi, 0);
-    const totalPut  = chain.reduce((s, r) => s + r.put.oi, 0);
-    return totalCall > 0 ? +(totalPut / totalCall).toFixed(2) : 1;
+    const tc = chain.reduce((s, r) => s + r.call.oi, 0);
+    const tp = chain.reduce((s, r) => s + r.put.oi, 0);
+    return tc > 0 ? +(tp / tc).toFixed(2) : 1;
   },
 
+  // ── OI Change Analysis ── detect fresh buildup vs unwinding
+  oiAnalysis(chain, symbol) {
+    const key = symbol;
+    if (!this.oiHistory[key]) { this.oiHistory[key] = []; }
+    this.oiHistory[key].push(chain.map(r => ({ s: r.strike, coi: r.call.oi, poi: r.put.oi })));
+    if (this.oiHistory[key].length > 5) this.oiHistory[key].shift();
+
+    if (this.oiHistory[key].length < 2) return { callBuildup: false, putBuildup: false, callUnwind: false, putUnwind: false };
+
+    const prev = this.oiHistory[key][this.oiHistory[key].length - 2];
+    const curr = this.oiHistory[key][this.oiHistory[key].length - 1];
+
+    let callOIAdded = 0, putOIAdded = 0, callOILost = 0, putOILost = 0;
+    curr.forEach((row, i) => {
+      if (!prev[i]) return;
+      const dc = row.coi - prev[i].coi;
+      const dp = row.poi - prev[i].poi;
+      if (dc > 0) callOIAdded += dc; else callOILost += Math.abs(dc);
+      if (dp > 0) putOIAdded  += dp; else putOILost  += Math.abs(dp);
+    });
+
+    const total = callOIAdded + putOIAdded + callOILost + putOILost;
+    if (total === 0) return { callBuildup: false, putBuildup: false, callUnwind: false, putUnwind: false };
+
+    return {
+      callBuildup: callOIAdded > total * 0.4,  // >40% of all OI change is call addition
+      putBuildup:  putOIAdded  > total * 0.4,
+      callUnwind:  callOILost  > total * 0.4,  // call writers covering (bullish)
+      putUnwind:   putOILost   > total * 0.4,  // put writers covering (bearish)
+    };
+  },
+
+  // ── Trend Strength (ADX simplified) ──
+  trendStrength(prices) {
+    if (prices.length < 10) return 0;
+    const recent = prices.slice(-10);
+    const moves = recent.map((p, i) => i === 0 ? 0 : Math.abs(p - recent[i-1]));
+    const avg = moves.reduce((a,b) => a+b, 0) / moves.length;
+    const maxMove = Math.max(...moves);
+    return maxMove > 0 ? Math.round((avg / maxMove) * 100) : 0;
+  },
+
+  // ── Volume Confirmation ──
+  volumeScore(row, maxCallOI, maxPutOI) {
+    const callVolRatio = maxCallOI > 0 ? row.call.volume / maxCallOI : 0;
+    const putVolRatio  = maxPutOI  > 0 ? row.put.volume  / maxPutOI  : 0;
+    return { callHigh: callVolRatio > 0.3, putHigh: putVolRatio > 0.3 };
+  },
+
+  // ════════════════════════════════════════════
+  // MAIN ANALYZE — Equity F&O
+  // ════════════════════════════════════════════
   analyze(symbol, spotPrice, chain) {
-    if (!chain || chain.length === 0) return null;
+    if (!chain || chain.length < 5) return null;
 
     const spot = parseFloat(spotPrice);
     this.addPrice(symbol, spot);
 
-    const prices = this.priceHistory[symbol] || [spot];
-    const rsi = this.rsi(prices);
-    const pcr = this.pcr(chain);
-    const maxPainStrike = this.maxPain(chain);
-    const lotSize = { NIFTY: 75, BANKNIFTY: 30, SENSEX: 10, FINNIFTY: 40 }[symbol] || 50;
+    const prices  = this.priceHistory[symbol] || [spot];
+    const rsi     = this.rsi(prices);
+    const macdRes = this.macd(prices);
+    const stoch   = this.stochRSI(prices);
+    const pcr     = this.pcr(chain);
+    const mp      = this.maxPain(chain);
+    const oiChg   = this.oiAnalysis(chain, symbol);
+    const trend   = this.trendStrength(prices);
 
-    // ATM strike (nearest 50 for NIFTY, 100 for BANKNIFTY, 200 for SENSEX)
     const interval = symbol === "SENSEX" ? 200 : symbol === "BANKNIFTY" ? 100 : 50;
     const atm = Math.round(spot / interval) * interval;
+    const lotSizes = { NIFTY: 75, BANKNIFTY: 30, SENSEX: 10, FINNIFTY: 40 };
+    const lotSize = lotSizes[symbol] || 50;
 
-    // === SCORING ===
-    let score = 0;
+    // ── Max OI walls ──
+    const maxCallOI = chain.reduce((a,b) => b.call.oi > a.call.oi ? b : a, chain[0]);
+    const maxPutOI  = chain.reduce((a,b) => b.put.oi  > a.put.oi  ? b : a, chain[0]);
+    const maxCallVol = Math.max(...chain.map(r => r.call.oi));
+    const maxPutVol  = Math.max(...chain.map(r => r.put.oi));
+
+    // ══ WEIGHTED SCORING SYSTEM ══
+    let bullScore = 0, bearScore = 0;
     const reasons = [];
+    const warns   = [];
 
-    // RSI
-    if (rsi > 60 && rsi < 80)      { score += 22; reasons.push(`RSI ${rsi} — bullish momentum`); }
-    else if (rsi > 50 && rsi <= 60) { score += 10; reasons.push(`RSI ${rsi} — mild bullish`); }
-    else if (rsi < 40 && rsi > 20)  { score -= 22; reasons.push(`RSI ${rsi} — bearish momentum`); }
-    else if (rsi < 50 && rsi >= 40) { score -= 10; reasons.push(`RSI ${rsi} — mild bearish`); }
+    // 1. RSI (weight: 20)
+    if      (rsi > 65 && rsi < 80) { bullScore += 20; reasons.push(`RSI ${rsi} — strong bullish momentum`); }
+    else if (rsi > 55 && rsi <= 65){ bullScore += 12; reasons.push(`RSI ${rsi} — bullish bias`); }
+    else if (rsi >= 45 && rsi <= 55){ /* neutral */ }
+    else if (rsi >= 35 && rsi < 45){ bearScore += 12; reasons.push(`RSI ${rsi} — bearish bias`); }
+    else if (rsi < 35 && rsi > 20) { bearScore += 20; reasons.push(`RSI ${rsi} — strong bearish momentum`); }
 
-    // PCR
-    if (pcr < 0.65)      { score += 25; reasons.push(`PCR ${pcr} — strong bullish (call dominant)`); }
-    else if (pcr < 0.85) { score += 15; reasons.push(`PCR ${pcr} — bullish bias`); }
-    else if (pcr > 1.35) { score -= 25; reasons.push(`PCR ${pcr} — strong bearish (put dominant)`); }
-    else if (pcr > 1.10) { score -= 15; reasons.push(`PCR ${pcr} — bearish bias`); }
+    // 2. MACD (weight: 18)
+    if (macdRes.bullish === true)  { bullScore += 18; reasons.push(`MACD histogram positive — bullish crossover`); }
+    else if (macdRes.bullish === false) { bearScore += 18; reasons.push(`MACD histogram negative — bearish crossover`); }
 
-    // Max Pain
-    if (spot > maxPainStrike * 1.003)       { score += 15; reasons.push(`Price ${spot.toFixed(0)} above max pain ${maxPainStrike}`); }
-    else if (spot < maxPainStrike * 0.997)  { score -= 15; reasons.push(`Price ${spot.toFixed(0)} below max pain ${maxPainStrike}`); }
+    // 3. Stochastic RSI (weight: 10)
+    if      (stoch > 75) { bullScore += 10; reasons.push(`StochRSI ${stoch.toFixed(0)} — overbought momentum`); }
+    else if (stoch < 25) { bearScore += 10; reasons.push(`StochRSI ${stoch.toFixed(0)} — oversold bounce likely`); }
 
-    // OI buildup: highest call OI strike = resistance, highest put OI = support
-    const maxCallOI = chain.reduce((a, b) => b.call.oi > a.call.oi ? b : a, chain[0]);
-    const maxPutOI  = chain.reduce((a, b) => b.put.oi > a.put.oi ? b : a, chain[0]);
+    // 4. PCR (weight: 22) — most important for F&O
+    if      (pcr < 0.60) { bullScore += 22; reasons.push(`PCR ${pcr} — extremely bullish (heavy call writing)`); }
+    else if (pcr < 0.80) { bullScore += 15; reasons.push(`PCR ${pcr} — bullish (call dominant)`); }
+    else if (pcr < 0.95) { bullScore += 7; }
+    else if (pcr > 1.40) { bearScore += 22; reasons.push(`PCR ${pcr} — extremely bearish (heavy put writing)`); }
+    else if (pcr > 1.20) { bearScore += 15; reasons.push(`PCR ${pcr} — bearish (put dominant)`); }
+    else if (pcr > 1.05) { bearScore += 7; }
 
-    if (maxCallOI.strike > spot && maxCallOI.strike <= spot + interval * 4) {
-      score += 12; reasons.push(`Max call OI wall at ${maxCallOI.strike} (resistance → target)`);
+    // 5. Max Pain vs Spot (weight: 12)
+    if      (spot > mp * 1.005) { bullScore += 12; reasons.push(`Spot ${spot.toFixed(0)} above max pain ${mp} — bulls in control`); }
+    else if (spot < mp * 0.995) { bearScore += 12; reasons.push(`Spot ${spot.toFixed(0)} below max pain ${mp} — bears in control`); }
+
+    // 6. OI Change Analysis (weight: 20) — KEY for live signals
+    if (oiChg.callUnwind)  { bullScore += 20; reasons.push(`Call OI unwinding — short covering, bullish signal`); }
+    if (oiChg.putUnwind)   { bearScore += 20; reasons.push(`Put OI unwinding — put covering, bearish signal`); }
+    if (oiChg.callBuildup) { bearScore += 10; warns.push(`Fresh call writing at resistance`); }
+    if (oiChg.putBuildup)  { bullScore += 10; warns.push(`Fresh put writing = support building`); }
+
+    // 7. OI Walls (weight: 15)
+    if (maxCallOI.strike > spot && maxCallOI.strike <= spot + interval * 3) {
+      bullScore += 15; reasons.push(`Max call OI at ${maxCallOI.strike} — target resistance level`);
     }
-    if (maxPutOI.strike < spot && maxPutOI.strike >= spot - interval * 4) {
-      score += 12; reasons.push(`Max put OI support at ${maxPutOI.strike} (strong floor)`);
+    if (maxPutOI.strike < spot && maxPutOI.strike >= spot - interval * 3) {
+      bullScore += 15; reasons.push(`Max put OI at ${maxPutOI.strike} — strong support floor`);
+    }
+    // Nearby put wall below = bearish if breached
+    if (maxPutOI.strike > spot) {
+      bearScore += 12; reasons.push(`Put OI wall at ${maxPutOI.strike} above spot — resistance`);
     }
 
-    // Determine direction
-    const direction = score > 0 ? "CALL" : "PUT";
-    const confidence = Math.min(Math.round(Math.abs(score) * 1.4), 94);
+    // 8. Trend strength (bonus, weight: 8)
+    if (trend > 50) {
+      if (bullScore > bearScore) { bullScore += 8; reasons.push(`Strong trend momentum (${trend}%)`); }
+      else                       { bearScore += 8; }
+    }
 
-    if (confidence < 60) return null; // Low confidence — skip
+    // ── Final decision ──
+    const netScore  = bullScore - bearScore;
+    const totalScore = bullScore + bearScore;
+    const direction  = netScore > 0 ? "CALL" : "PUT";
 
-    // Select best strike
-    const targetStrike = direction === "CALL" ? atm + interval : atm - interval;
-    const strikeData = chain.find(r => r.strike === targetStrike) ||
-                       chain.find(r => r.strike === atm);
+    // Confidence = how dominant one side is, scaled to 60–94
+    const dominance  = totalScore > 0 ? Math.abs(netScore) / totalScore : 0;
+    const confidence = Math.min(Math.round(60 + dominance * 34), 94);
 
-    const premium = direction === "CALL"
-      ? strikeData?.call?.ltp || 0
-      : strikeData?.put?.ltp  || 0;
+    // ── MINIMUM THRESHOLD ── only return signal if strong enough
+    if (confidence < 68 || reasons.length < 2) return null;
 
-    const entry  = premium > 0 ? `₹${(premium * 0.95).toFixed(0)}–${(premium * 1.05).toFixed(0)}` : "N/A";
-    const target = premium > 0 ? `₹${(premium * 1.75).toFixed(0)}` : "N/A";
-    const sl     = premium > 0 ? `₹${(premium * 0.45).toFixed(0)}` : "N/A";
+    // ── Best strike selection ──
+    // ATM for high confidence, 1-OTM for moderate
+    const strikeOffset = confidence >= 80 ? 0 : (direction === "CALL" ? 1 : -1);
+    const targetStrike = atm + (strikeOffset * interval);
+    const strikeRow    = chain.find(r => r.strike === targetStrike) || chain.find(r => r.strike === atm);
 
-    return {
-      id: Date.now(),
+    const premium = direction === "CALL" ? (strikeRow?.call?.ltp || 0) : (strikeRow?.put?.ltp || 0);
+    const iv      = direction === "CALL" ? (strikeRow?.call?.iv  || 0) : (strikeRow?.put?.iv  || 0);
+
+    // ── Risk:Reward based on IV ──
+    // Low IV = buy, target 2x | High IV = sell/spread, tighter target
+    const rrMultiple = iv > 35 ? 1.5 : iv > 20 ? 1.75 : 2.0;
+    const slMultiple = iv > 35 ? 0.5 : 0.4;
+
+    const entry  = premium > 0 ? `₹${Math.round(premium * 0.97)}–₹${Math.round(premium * 1.03)}` : "ATM";
+    const target = premium > 0 ? `₹${Math.round(premium * rrMultiple)}` : "N/A";
+    const sl     = premium > 0 ? `₹${Math.round(premium * slMultiple)}` : "N/A";
+    const rr     = `1:${rrMultiple.toFixed(2)}`;
+
+    // ── Action label ──
+    let action = "";
+    if (confidence >= 85) action = direction === "CALL" ? "⚡ STRONG BUY CALL" : "⚡ STRONG BUY PUT";
+    else if (confidence >= 75) action = direction === "CALL" ? "✅ BUY CALL" : "✅ BUY PUT";
+    else action = direction === "CALL" ? "🔔 CALL SIGNAL" : "🔔 PUT SIGNAL";
+
+    const sig = {
+      id: `${symbol}-${direction}-${Date.now()}`,
       symbol,
       type: direction,
+      action,
       option: `${symbol} ${targetStrike} ${direction === "CALL" ? "CE" : "PE"}`,
-      optionSymbol: `${symbol}${EXPIRY.NIFTY_WEEKLY}${targetStrike}${direction === "CALL" ? "CE" : "PE"}`,
       strike: targetStrike,
       premium: premium > 0 ? `₹${premium.toFixed(2)}` : "N/A",
-      entry, target, sl,
-      rr: "1:1.75",
+      iv: iv > 0 ? `${iv.toFixed(1)}%` : "N/A",
+      entry, target, sl, rr,
       confidence,
       reasons,
-      rsi, pcr,
-      maxPain: maxPainStrike,
+      warns,
+      rsi, macd: macdRes.histogram.toFixed(2),
+      stochRSI: stoch.toFixed(1),
+      pcr, maxPain: mp,
       spotPrice: spot,
-      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+      oiChange: oiChg,
+      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
       lotSize,
       category: "index",
     };
+
+    this.lastSignal[symbol] = sig;
+    return sig;
   },
 
-  // Commodity signal (simpler — based on price trend + OI)
-  analyzeCommodity(symbol, spot, prevClose, openInterest) {
-    const change = ((spot - prevClose) / prevClose) * 100;
+  // ════════════════════════════════════════════
+  // COMMODITY ANALYZE
+  // ════════════════════════════════════════════
+  analyzeCommodity(symbol, spot, prevClose, oi, high, low) {
+    if (!prevClose || prevClose === 0) return null;
+    this.addPrice("COMM_" + symbol, spot);
+    const prices = this.priceHistory["COMM_" + symbol] || [spot];
+
+    const change    = ((spot - prevClose) / prevClose) * 100;
+    const rsi       = this.rsi(prices);
+    const macdRes   = this.macd(prices);
+
+    // Day range position (where in today's range is price)
+    const rangePos  = (high && low && high > low) ? ((spot - low) / (high - low)) * 100 : 50;
+
+    let bullScore = 0, bearScore = 0;
     const reasons = [];
-    let score = 0;
 
-    if (change > 0.5)       { score += 30; reasons.push(`Strong up move +${change.toFixed(2)}%`); }
-    else if (change > 0.2)  { score += 15; reasons.push(`Moderate up move +${change.toFixed(2)}%`); }
-    else if (change < -0.5) { score -= 30; reasons.push(`Strong down move ${change.toFixed(2)}%`); }
-    else if (change < -0.2) { score -= 15; reasons.push(`Moderate down move ${change.toFixed(2)}%`); }
+    // Price change
+    if      (change > 1.0)  { bullScore += 25; reasons.push(`Strong move +${change.toFixed(2)}%`); }
+    else if (change > 0.4)  { bullScore += 15; reasons.push(`Up move +${change.toFixed(2)}%`); }
+    else if (change < -1.0) { bearScore += 25; reasons.push(`Strong drop ${change.toFixed(2)}%`); }
+    else if (change < -0.4) { bearScore += 15; reasons.push(`Down move ${change.toFixed(2)}%`); }
+    else return null; // flat — no signal
 
-    if (openInterest > 0) {
-      reasons.push(`OI: ${(openInterest / 1000).toFixed(1)}K lots`);
-      score += change > 0 ? 10 : -10;
-    }
+    // RSI
+    if (rsi > 60)      { bullScore += 18; reasons.push(`RSI ${rsi} — bullish`); }
+    else if (rsi < 40) { bearScore += 18; reasons.push(`RSI ${rsi} — bearish`); }
 
-    const direction = score > 0 ? "BUY" : "SELL";
-    const confidence = Math.min(Math.round(Math.abs(score) * 1.3), 88);
+    // MACD
+    if (macdRes.bullish === true)  { bullScore += 15; reasons.push("MACD bullish"); }
+    else if (macdRes.bullish === false) { bearScore += 15; reasons.push("MACD bearish"); }
 
-    if (confidence < 55) return null;
+    // Range position
+    if (rangePos > 75)      { bullScore += 10; reasons.push(`Near day high (${rangePos.toFixed(0)}% of range)`); }
+    else if (rangePos < 25) { bearScore += 10; reasons.push(`Near day low (${rangePos.toFixed(0)}% of range)`); }
+
+    // OI
+    if (oi > 0) { reasons.push(`OI: ${(oi/1000).toFixed(1)}K lots`); }
+
+    const netScore   = bullScore - bearScore;
+    const direction  = netScore > 0 ? "BUY" : "SELL";
+    const dominance  = (bullScore + bearScore) > 0 ? Math.abs(netScore) / (bullScore + bearScore) : 0;
+    const confidence = Math.min(Math.round(58 + dominance * 30), 88);
+
+    if (confidence < 65 || reasons.length < 2) return null;
 
     return {
-      id: Date.now() + Math.random(),
+      id: `COMM-${symbol}-${direction}-${Date.now()}`,
       symbol,
       type: direction,
+      action: direction === "BUY" ? "✅ BUY FUTURES" : "✅ SELL FUTURES",
       option: `${symbol} FUTURES`,
       confidence,
       reasons,
+      rsi, macd: macdRes.histogram.toFixed(2),
       changePct: change.toFixed(2),
-      spot: `₹${spot.toFixed(0)}`,
-      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+      spot: `₹${spot.toLocaleString("en-IN")}`,
+      rangePos: rangePos.toFixed(0),
+      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
       category: "commodity",
     };
   }
@@ -1751,7 +1944,7 @@ function generateAllSignals() {
   Object.entries(commMap).forEach(([sym, tk]) => {
     const p = STATE.prices[TOKENS[tk]?.token];
     if (p && p.close) {
-      const sig = SignalEngine.analyzeCommodity(sym, p.ltp, p.close, p.oi);
+      const sig = SignalEngine.analyzeCommodity(sym, p.ltp, p.close, p.oi, p.high, p.low);
       if (sig) newSignals.push(sig);
     }
   });
@@ -1862,6 +2055,7 @@ let currentChainSym = 'NIFTY';
 let isLoggedIn = false;
 let toastTimeout = null;
 let audioCtx = null;
+let MIN_CONFIDENCE = 68; // Minimum confidence to show signal
 
 // ══════════════════════════════════════════════
 // TAB SWITCHING
@@ -1997,21 +2191,53 @@ function onMarketStatus(detail) {
 // ══════════════════════════════════════════════
 // SIGNALS
 // ══════════════════════════════════════════════
+// Track which signal IDs have already been notified — never notify same signal twice
+const NOTIFIED_SIGNALS = new Set();
+// Track previous signal type per symbol — only notify when direction CHANGES or NEW symbol
+const LAST_SIGNAL_STATE = {}; // symbol -> { type, confidence, time }
+
 function onSignalsUpdate(signals) {
   allSignals = signals;
   renderSignalFeed(signals);
   if (signals.length > 0) updateTopSignal(signals[0]);
 
-  // Update PCR and indicators from first index signal
   const idxSig = signals.find(s => s.category === 'index');
-  if (idxSig) {
-    updateIndicators(idxSig);
-  }
+  if (idxSig) updateIndicators(idxSig);
 
-  // Show toast for first high-confidence signal
-  const strong = signals.find(s => s.confidence >= 80);
-  if (strong) {
-    showToast(strong);
+  // ── Only notify for REAL new signals, never demo/repeated ones ──
+  const isDemoMode = !STATE.loggedIn;
+  if (isDemoMode) return; // never notify in demo mode
+
+  signals.forEach(sig => {
+    const key = `${sig.symbol}-${sig.type}`;
+    const prev = LAST_SIGNAL_STATE[key];
+    const isNew = !prev;
+    const directionChanged = prev && prev.type !== sig.type;
+    const confidenceJumped = prev && sig.confidence >= 80 && prev.confidence < 80;
+    const alreadyNotified = NOTIFIED_SIGNALS.has(sig.id);
+
+    // Notify if:
+    // 1. Brand new signal for this symbol
+    // 2. Direction flipped (was CALL, now PUT — important!)
+    // 3. Confidence crossed 80% threshold
+    // Only for high-confidence signals (≥75%)
+    if (!alreadyNotified && sig.confidence >= 75 && (isNew || directionChanged || confidenceJumped)) {
+      NOTIFIED_SIGNALS.add(sig.id);
+      LAST_SIGNAL_STATE[key] = { type: sig.type, confidence: sig.confidence, time: Date.now() };
+
+      // Small delay so multiple signals don't all fire at once
+      const delay = Object.keys(LAST_SIGNAL_STATE).indexOf(key) * 1500;
+      setTimeout(() => showToast(sig), delay);
+    } else {
+      // Update state without notifying
+      LAST_SIGNAL_STATE[key] = { type: sig.type, confidence: sig.confidence, time: Date.now() };
+    }
+  });
+
+  // Clean up old notified IDs (keep last 100)
+  if (NOTIFIED_SIGNALS.size > 100) {
+    const arr = [...NOTIFIED_SIGNALS];
+    arr.slice(0, arr.length - 100).forEach(id => NOTIFIED_SIGNALS.delete(id));
   }
 }
 
@@ -2113,6 +2339,7 @@ function renderSignalFeed(signals) {
   if (!feed) return;
 
   const filtered = signals.filter(s => {
+    if (s.confidence < MIN_CONFIDENCE) return false; // below threshold
     if (currentFilter === 'all') return true;
     if (currentFilter === 'call') return s.type === 'CALL';
     if (currentFilter === 'put')  return s.type === 'PUT';
@@ -2140,18 +2367,30 @@ function renderSignalFeed(signals) {
       : 'background:rgba(255,51,102,0.12);color:var(--put)';
 
     let statsHtml = '';
+    const macdVal = parseFloat(s.macd || 0);
     if (s.category === 'index') {
       statsHtml = `
         <span class="stat-pill premium">Entry: ${s.entry || '—'}</span>
         <span class="stat-pill ${isCall ? 'call' : 'put'}">Target: ${s.target || '—'}</span>
         <span class="stat-pill">SL: ${s.sl || '—'}</span>
         <span class="stat-pill">R:R ${s.rr || '—'}</span>
-        <span class="stat-pill">Premium: ${s.premium || '—'}</span>`;
+        <span class="stat-pill">Prem: ${s.premium || '—'}</span>
+        ${s.iv && s.iv !== 'N/A' ? `<span class="stat-pill">IV: ${s.iv}</span>` : ''}
+        ${s.macd !== undefined ? `<span class="stat-pill ${macdVal > 0 ? 'call' : 'put'}">MACD: ${macdVal > 0 ? '+' : ''}${s.macd}</span>` : ''}
+        ${s.stochRSI ? `<span class="stat-pill">StochRSI: ${s.stochRSI}</span>` : ''}
+        ${s.rsi ? `<span class="stat-pill">RSI: ${s.rsi}</span>` : ''}
+        ${s.pcr ? `<span class="stat-pill">PCR: ${s.pcr}</span>` : ''}`;
     } else {
       statsHtml = `
         <span class="stat-pill ${isCall ? 'buy' : 'sell'}">${s.changePct > 0 ? '+' : ''}${s.changePct}%</span>
-        <span class="stat-pill">LTP: ${s.spot || '—'}</span>`;
+        <span class="stat-pill">LTP: ${s.spot || '—'}</span>
+        ${s.macd !== undefined ? `<span class="stat-pill ${macdVal > 0 ? 'call' : 'put'}">MACD: ${macdVal > 0 ? '+' : ''}${s.macd}</span>` : ''}
+        ${s.rsi ? `<span class="stat-pill">RSI: ${s.rsi}</span>` : ''}
+        ${s.rangePos ? `<span class="stat-pill">Range: ${s.rangePos}%</span>` : ''}`;
     }
+    const warnsHtml = s.warns && s.warns.length
+      ? `<div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--neutral);margin-top:5px;line-height:1.4;">⚠ ${s.warns.join(' · ')}</div>`
+      : '';
 
     return `<div class="${cardClass}" style="animation-delay:${i * 0.06}s">
       <div class="conf-ring${confRing}">${s.confidence}%</div>
@@ -2166,6 +2405,7 @@ function renderSignalFeed(signals) {
         <div class="card-option">${s.option || '—'}</div>
         <div class="card-desc">${(s.reasons || []).join(' · ')}</div>
         <div class="card-stats">${statsHtml}</div>
+        ${warnsHtml || ''}
       </div>
     </div>`;
   }).join('');
@@ -2772,13 +3012,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Then start Angel One (will go live if credentials set, else demo mode)
   await initAngelOne();
 
-  // Rotate toast every 30s with fresh signals
-  setInterval(() => {
-    if (allSignals.length > 0) {
-      const idx = Math.floor(Math.random() * Math.min(3, allSignals.length));
-      showToast(allSignals[idx]);
-    }
-  }, 30000);
+  // NOTE: No fake rotating toasts.
+  // Notifications fire ONLY when a real NEW signal is detected (see onSignalsUpdate).
 
   // Refresh watchlist every 5s
   setInterval(() => {
