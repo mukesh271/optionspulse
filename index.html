@@ -1,0 +1,2482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#030712">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="OptionsPulse — Live F&O Signal Analyzer">
+<link rel="manifest" href="manifest.json">
+<title>OptionsPulse — F&O + Commodity Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #030712;
+  --s1:       #0d1117;
+  --s2:       #161b22;
+  --border:   #21262d;
+  --call:     #00e87a;
+  --put:      #ff3366;
+  --buy:      #00e87a;
+  --sell:     #ff3366;
+  --gold:     #f59e0b;
+  --neutral:  #f0b429;
+  --text:     #e6edf3;
+  --muted:    #7d8590;
+  --accent:   #58a6ff;
+  --nifty:    #a78bfa;
+  --sensex:   #34d399;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; overflow:hidden; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(88,166,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(88,166,255,0.025) 1px, transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ─── HEADER ─── */
+.header {
+  flex-shrink:0;
+  position:relative;
+  z-index:100;
+  background:rgba(3,7,18,0.97);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  padding:11px 14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+
+.logo {
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:900;
+  font-size:20px;
+  letter-spacing:2px;
+  background:linear-gradient(135deg,var(--call),var(--accent));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+
+.header-right { display:flex; align-items:center; gap:10px; }
+
+.live-badge {
+  display:inline-flex; align-items:center; gap:4px;
+  font-family:'Space Mono',monospace; font-size:9px; font-weight:700;
+  color:var(--call); letter-spacing:1px;
+  background:rgba(0,232,122,0.08);
+  border:1px solid rgba(0,232,122,0.25);
+  padding:3px 8px; border-radius:4px;
+}
+.live-dot {
+  width:5px; height:5px; border-radius:50%;
+  background:var(--call); animation:pulse 1.2s ease-in-out infinite;
+}
+.live-badge.demo { color:var(--neutral); border-color:rgba(240,180,41,0.3); background:rgba(240,180,41,0.08); }
+.live-badge.demo .live-dot { background:var(--neutral); }
+
+.market-time {
+  font-family:'Space Mono',monospace; font-size:9px; color:var(--muted);
+}
+
+/* ─── INDICES BAR ─── */
+.indices-bar {
+  flex-shrink:0;
+  position:relative; z-index:10;
+  background:var(--s1);
+  border-bottom:1px solid var(--border);
+  display:flex; gap:0;
+  overflow-x:auto; scrollbar-width:none;
+}
+.indices-bar::-webkit-scrollbar { display:none; }
+
+.idx-card {
+  flex-shrink:0;
+  padding:8px 14px;
+  border-right:1px solid var(--border);
+  min-width:115px;
+  cursor:pointer;
+  transition:background 0.15s;
+}
+.idx-card:hover { background:var(--s2); }
+.idx-card:last-child { border-right:none; }
+
+.idx-name {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:10px; font-weight:600; letter-spacing:1.2px;
+  color:var(--muted); text-transform:uppercase;
+  margin-bottom:2px;
+}
+.idx-ltp {
+  font-family:'Space Mono',monospace;
+  font-size:14px; font-weight:700;
+}
+.idx-chg {
+  font-family:'Space Mono',monospace;
+  font-size:10px; margin-top:1px;
+}
+.pos { color:var(--call); }
+.neg { color:var(--put); }
+.flat { color:var(--muted); }
+
+/* ─── SCROLLABLE CONTENT AREA ─── */
+.app {
+  flex:1; overflow-y:auto; overflow-x:hidden;
+  position:relative; z-index:1;
+  padding-bottom:70px;
+  -webkit-overflow-scrolling:touch;
+}
+
+/* ─── TOAST ─── */
+.toast {
+  position:fixed; top:72px; left:10px; right:10px;
+  background:var(--s2);
+  border:1px solid var(--call);
+  border-radius:10px; padding:12px 14px;
+  z-index:300; display:flex; align-items:flex-start; gap:10px;
+  transform:translateY(-130px); opacity:0;
+  transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow:0 0 20px rgba(0,232,122,0.2);
+}
+.toast.put-toast { border-color:var(--put); box-shadow:0 0 20px rgba(255,51,102,0.2); }
+.toast.show { transform:translateY(0); opacity:1; }
+
+.toast-icon { font-size:20px; line-height:1; flex-shrink:0; }
+.toast-title {
+  font-family:'Barlow Condensed',sans-serif; font-weight:700;
+  font-size:14px; letter-spacing:0.5px; margin-bottom:2px;
+}
+.toast-body {
+  font-family:'Space Mono',monospace; font-size:9px;
+  color:var(--muted); line-height:1.4;
+}
+
+/* ─── SECTION ─── */
+.section-hdr {
+  padding:14px 14px 8px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.section-title {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:11px; font-weight:600;
+  letter-spacing:2px; text-transform:uppercase; color:var(--muted);
+}
+.section-badge {
+  font-family:'Space Mono',monospace; font-size:9px;
+  padding:2px 8px; border-radius:20px;
+  border:1px solid var(--border); color:var(--muted);
+}
+
+/* ─── TOP SIGNAL BANNER ─── */
+.top-signal {
+  margin:10px;
+  border:1px solid rgba(0,232,122,0.3);
+  border-radius:12px; padding:14px;
+  background:linear-gradient(135deg,rgba(0,232,122,0.04),rgba(88,166,255,0.04));
+  cursor:pointer;
+  animation:bannerGlow 3s ease-in-out infinite;
+}
+.top-signal.put-mode {
+  border-color:rgba(255,51,102,0.3);
+  background:linear-gradient(135deg,rgba(255,51,102,0.04),rgba(255,51,102,0.02));
+  animation:bannerGlowPut 3s ease-in-out infinite;
+}
+@keyframes bannerGlow {
+  0%,100% { box-shadow:0 0 0 0 rgba(0,232,122,0.08); }
+  50%      { box-shadow:0 0 0 8px rgba(0,232,122,0); }
+}
+@keyframes bannerGlowPut {
+  0%,100% { box-shadow:0 0 0 0 rgba(255,51,102,0.08); }
+  50%      { box-shadow:0 0 0 8px rgba(255,51,102,0); }
+}
+
+.sig-badge {
+  display:inline-block;
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:900; font-size:12px; letter-spacing:1.5px;
+  padding:2px 10px; border-radius:4px;
+  background:var(--call); color:#000;
+}
+.sig-badge.put { background:var(--put); color:#fff; }
+.sig-badge.buy { background:var(--call); color:#000; }
+.sig-badge.sell { background:var(--put); color:#fff; }
+
+.sig-title {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:18px; font-weight:700; letter-spacing:0.5px;
+  margin:6px 0 4px;
+}
+.sig-desc { font-size:12px; color:var(--muted); line-height:1.4; }
+
+.sig-meta {
+  display:flex; gap:14px; margin-top:10px;
+  padding-top:10px; border-top:1px solid var(--border);
+  flex-wrap:wrap;
+}
+.sig-meta-item { display:flex; flex-direction:column; gap:1px; }
+.sig-meta-lbl {
+  font-family:'Space Mono',monospace; font-size:8px;
+  color:var(--muted); text-transform:uppercase; letter-spacing:1px;
+}
+.sig-meta-val {
+  font-family:'Space Mono',monospace; font-size:12px; font-weight:700;
+  color:var(--call);
+}
+.sig-meta-val.put { color:var(--put); }
+.sig-meta-val.neutral { color:var(--neutral); }
+
+/* ─── SCORE BARS ─── */
+.score-wrap {
+  margin:0 10px;
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:10px; padding:14px;
+}
+.score-label-row {
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:12px;
+}
+.score-row {
+  display:flex; align-items:center; gap:8px; margin-bottom:8px;
+}
+.score-lbl { font-size:12px; font-weight:500; width:90px; flex-shrink:0; }
+.score-track {
+  flex:1; height:5px; background:var(--s2);
+  border-radius:3px; overflow:hidden;
+}
+.score-fill {
+  height:100%; border-radius:3px;
+  background:linear-gradient(90deg,var(--accent),var(--call));
+  transition:width 1.2s ease;
+}
+.score-fill.bear { background:linear-gradient(90deg,var(--put),#ff6688); }
+.score-pct {
+  font-family:'Space Mono',monospace; font-size:9px;
+  color:var(--call); width:30px; text-align:right;
+}
+.score-pct.bear { color:var(--put); }
+
+/* ─── INDICATORS ─── */
+.ind-grid {
+  padding:0 10px;
+  display:grid; grid-template-columns:repeat(2,1fr); gap:8px;
+}
+.ind-card {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:10px; padding:12px;
+}
+.ind-lbl {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:10px; font-weight:600; letter-spacing:1.5px;
+  text-transform:uppercase; color:var(--muted); margin-bottom:4px;
+}
+.ind-val {
+  font-family:'Space Mono',monospace;
+  font-size:20px; font-weight:700;
+}
+.ind-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+.ind-bar {
+  height:3px; background:var(--border);
+  border-radius:2px; margin-top:8px; overflow:hidden;
+}
+.ind-fill {
+  height:100%; border-radius:2px; background:var(--call);
+  transition:width 1s ease;
+}
+.ind-fill.put { background:var(--put); }
+.ind-fill.neutral { background:var(--neutral); }
+
+/* ─── FILTER ROW ─── */
+.filter-row {
+  display:flex; gap:6px; padding:0 10px 10px;
+  overflow-x:auto; scrollbar-width:none;
+}
+.filter-row::-webkit-scrollbar { display:none; }
+
+.chip {
+  flex-shrink:0;
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:11px; font-weight:600; letter-spacing:1px;
+  padding:5px 12px; border-radius:20px;
+  border:1px solid var(--border);
+  background:transparent; color:var(--muted);
+  cursor:pointer; transition:all 0.2s; white-space:nowrap;
+}
+.chip.active {
+  background:var(--accent); border-color:var(--accent); color:#000; font-weight:700;
+}
+
+/* ─── SIGNAL CARDS ─── */
+.sig-feed { padding:0 10px; display:flex; flex-direction:column; gap:7px; }
+
+.sig-card {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:10px; padding:12px;
+  display:flex; gap:10px; align-items:flex-start;
+  position:relative; overflow:hidden;
+  cursor:pointer; transition:transform 0.15s, border-color 0.2s;
+  animation:slideIn 0.35s ease both;
+}
+.sig-card::before {
+  content:''; position:absolute; left:0; top:0; bottom:0;
+  width:3px; background:var(--call);
+}
+.sig-card.put-card::before, .sig-card.sell-card::before { background:var(--put); }
+.sig-card.strong { border-color:rgba(0,232,122,0.25); }
+.sig-card.put-card.strong, .sig-card.sell-card.strong { border-color:rgba(255,51,102,0.25); }
+.sig-card:active { transform:scale(0.98); }
+
+@keyframes slideIn {
+  from { transform:translateX(-20px); opacity:0; }
+  to   { transform:translateX(0); opacity:1; }
+}
+
+.conf-ring {
+  width:38px; height:38px; border-radius:50%;
+  border:2px solid var(--call);
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Space Mono',monospace; font-size:9px; font-weight:700;
+  color:var(--call); flex-shrink:0;
+}
+.conf-ring.put, .conf-ring.sell { border-color:var(--put); color:var(--put); }
+.conf-ring.medium { border-color:var(--neutral); color:var(--neutral); }
+
+.card-content { flex:1; min-width:0; }
+.card-top {
+  display:flex; justify-content:space-between;
+  align-items:flex-start; margin-bottom:3px;
+}
+.card-sym {
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700; font-size:15px; letter-spacing:0.5px;
+}
+.card-tag {
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700; font-size:10px; letter-spacing:1px;
+  padding:1px 6px; border-radius:3px; margin-left:6px;
+}
+.card-time { font-family:'Space Mono',monospace; font-size:9px; color:var(--muted); white-space:nowrap; }
+.card-option {
+  font-family:'Space Mono',monospace; font-size:10px;
+  color:var(--accent); margin-bottom:3px;
+}
+.card-desc { font-size:11px; color:var(--muted); line-height:1.4; }
+.card-stats { display:flex; gap:6px; margin-top:7px; flex-wrap:wrap; }
+.stat-pill {
+  font-family:'Space Mono',monospace; font-size:9px;
+  padding:2px 7px; border-radius:4px;
+  background:var(--s2); color:var(--muted);
+}
+.stat-pill.call { color:var(--call); }
+.stat-pill.put  { color:var(--put); }
+.stat-pill.premium { color:var(--neutral); }
+.stat-pill.buy  { color:var(--call); }
+.stat-pill.sell { color:var(--put); }
+
+/* ─── OPTIONS CHAIN ─── */
+.chain-wrap {
+  margin:0 10px;
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:10px; overflow:hidden;
+}
+.chain-hdr {
+  padding:10px 14px;
+  background:var(--s2); border-bottom:1px solid var(--border);
+  display:flex; justify-content:space-between; align-items:center;
+}
+.chain-title {
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700; font-size:13px; letter-spacing:0.5px;
+}
+.expiry-sel {
+  font-family:'Space Mono',monospace; font-size:9px;
+  padding:3px 8px; border-radius:5px;
+  background:var(--bg); border:1px solid var(--border);
+  color:var(--accent); cursor:pointer;
+}
+.chain-col-hdr {
+  display:grid; grid-template-columns:1fr 55px 1fr;
+  background:var(--s2); border-bottom:1px solid var(--border);
+}
+.chain-col-hdr span {
+  padding:7px 10px;
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:9px; font-weight:600; letter-spacing:1px;
+  text-transform:uppercase; color:var(--muted);
+}
+.chain-col-hdr span:last-child { text-align:right; }
+.chain-col-hdr span:nth-child(2) { text-align:center; }
+
+.chain-row {
+  display:grid; grid-template-columns:1fr 55px 1fr;
+  border-bottom:1px solid var(--border);
+}
+.chain-row:last-child { border-bottom:none; }
+.chain-row.atm { background:rgba(88,166,255,0.04); }
+
+.c-call {
+  padding:9px 10px;
+  font-family:'Space Mono',monospace; font-size:10px;
+  color:var(--call);
+}
+.c-call .oi-sub { font-size:8px; color:var(--muted); margin-top:1px; }
+.c-strike {
+  padding:9px 2px; text-align:center;
+  font-family:'Space Mono',monospace; font-size:9px; font-weight:700;
+  color:var(--text); background:var(--s2);
+  display:flex; align-items:center; justify-content:center;
+}
+.chain-row.atm .c-strike { color:var(--accent); }
+.c-put {
+  padding:9px 10px; text-align:right;
+  font-family:'Space Mono',monospace; font-size:10px;
+  color:var(--put);
+}
+.c-put .oi-sub { font-size:8px; color:var(--muted); margin-top:1px; text-align:right; }
+
+/* OI bar overlay */
+.c-call-inner { position:relative; }
+.oi-bar {
+  position:absolute; left:0; top:0; bottom:0;
+  border-radius:2px; opacity:0.15;
+  pointer-events:none;
+}
+.oi-bar.call { background:var(--call); }
+.oi-bar.put  { background:var(--put); }
+
+/* ─── WATCHLIST ─── */
+.watch-list { padding:0 10px; display:flex; flex-direction:column; gap:7px; }
+.watch-card {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:10px; padding:12px 14px;
+  display:flex; justify-content:space-between; align-items:center;
+  cursor:pointer; transition:border-color 0.2s;
+  position:relative; overflow:hidden;
+}
+.watch-card::before {
+  content:''; position:absolute; left:0; top:0; bottom:0;
+  width:3px;
+}
+.watch-card.pos::before { background:var(--call); }
+.watch-card.neg::before { background:var(--put); }
+.watch-sym {
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700; font-size:17px; letter-spacing:0.5px;
+}
+.watch-name { font-size:11px; color:var(--muted); margin-top:1px; }
+.watch-ltp {
+  font-family:'Space Mono',monospace;
+  font-size:15px; font-weight:700; text-align:right;
+}
+.watch-chg {
+  font-family:'Space Mono',monospace;
+  font-size:10px; text-align:right; margin-top:2px;
+}
+
+/* ─── COMMODITIES ─── */
+.comm-grid {
+  padding:0 10px;
+  display:grid; grid-template-columns:repeat(2,1fr); gap:8px;
+}
+.comm-card {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:10px; padding:12px;
+  position:relative; overflow:hidden; cursor:pointer;
+}
+.comm-card::after {
+  content:''; position:absolute; bottom:0; left:0; right:0;
+  height:2px;
+}
+.comm-card.pos::after { background:var(--call); }
+.comm-card.neg::after { background:var(--put); }
+
+.comm-name {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:11px; font-weight:600; letter-spacing:1.5px;
+  text-transform:uppercase; color:var(--muted); margin-bottom:4px;
+}
+.comm-ltp {
+  font-family:'Space Mono',monospace;
+  font-size:16px; font-weight:700;
+}
+.comm-chg {
+  font-family:'Space Mono',monospace;
+  font-size:10px; margin-top:2px;
+}
+.comm-unit { font-size:10px; color:var(--muted); margin-top:3px; }
+
+/* ─── SETTINGS ─── */
+.settings-wrap { padding:0 10px; }
+.settings-group {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:10px; overflow:hidden; margin-bottom:10px;
+}
+.settings-group-title {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:10px; font-weight:600; letter-spacing:2px;
+  text-transform:uppercase; color:var(--muted);
+  padding:10px 14px 7px;
+  border-bottom:1px solid var(--border);
+  background:var(--s2);
+}
+.settings-row {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 14px; border-bottom:1px solid var(--border);
+}
+.settings-row:last-child { border-bottom:none; }
+.settings-lbl { font-size:14px; font-weight:500; }
+.settings-sub { font-size:11px; color:var(--muted); margin-top:1px; }
+.toggle {
+  width:42px; height:23px; background:var(--border);
+  border-radius:12px; position:relative; cursor:pointer;
+  transition:background 0.3s; flex-shrink:0; border:none;
+}
+.toggle.on { background:var(--call); }
+.toggle::after {
+  content:''; position:absolute;
+  width:17px; height:17px; border-radius:50%; background:#fff;
+  top:3px; left:3px; transition:transform 0.3s;
+}
+.toggle.on::after { transform:translateX(19px); }
+
+/* ─── API STATUS CARD ─── */
+.api-status {
+  margin:0 10px 10px;
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:10px; padding:14px;
+}
+.api-status.connected { border-color:rgba(0,232,122,0.3); }
+.api-status.demo { border-color:rgba(240,180,41,0.3); }
+.api-status-title {
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700; font-size:13px; letter-spacing:0.5px;
+  margin-bottom:6px;
+}
+.api-status-row { display:flex; gap:8px; flex-wrap:wrap; }
+.api-chip {
+  font-family:'Space Mono',monospace; font-size:9px;
+  padding:3px 8px; border-radius:4px;
+  background:var(--s2); border:1px solid var(--border);
+  color:var(--muted);
+}
+.api-chip.ok { color:var(--call); border-color:rgba(0,232,122,0.2); }
+.api-chip.warn { color:var(--neutral); border-color:rgba(240,180,41,0.2); }
+.api-chip.err  { color:var(--put); border-color:rgba(255,51,102,0.2); }
+
+/* ─── BOTTOM NAV ─── */
+.bottom-nav {
+  flex-shrink:0;
+  position:relative; z-index:100;
+  background:rgba(13,17,23,0.98);
+  backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  display:flex;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.nav-item {
+  flex:1; display:flex; flex-direction:column;
+  align-items:center; padding:10px 0 8px; gap:3px;
+  cursor:pointer; color:var(--muted);
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:9px; font-weight:600; letter-spacing:1px;
+  text-transform:uppercase; border:none; background:none;
+  transition:color 0.2s;
+}
+.nav-item.active { color:var(--accent); }
+.nav-item svg { width:19px; height:19px; }
+
+/* ─── TAB PAGES ─── */
+.tab-page { display:none; }
+.tab-page.active { display:block; }
+
+/* ─── OFFLINE BANNER ─── */
+.offline-banner {
+  background:rgba(255,51,102,0.1); border-bottom:1px solid rgba(255,51,102,0.2);
+  padding:6px 14px; text-align:center;
+  font-family:'Space Mono',monospace; font-size:9px; color:var(--put);
+  display:none;
+}
+.offline-banner.show { display:block; }
+
+/* ─── MARKET CLOSED OVERLAY (inside content) ─── */
+.market-closed-note {
+  margin:8px 10px 0;
+  background:rgba(240,180,41,0.05); border:1px solid rgba(240,180,41,0.2);
+  border-radius:8px; padding:10px 14px;
+  font-family:'Space Mono',monospace; font-size:10px;
+  color:var(--neutral); line-height:1.6;
+}
+
+/* Spacing */
+.spacer { height:14px; }
+
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:0.4; transform:scale(1.6); }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<div class="header">
+  <div class="logo">OPTIONS<span style="color:var(--put)">PULSE</span></div>
+  <div class="header-right">
+    <span class="live-badge demo" id="liveBadge"><span class="live-dot"></span><span id="liveText">DEMO</span></span>
+    <span class="market-time" id="marketTime">--:--:-- IST</span>
+  </div>
+</div>
+
+<!-- ═══ OFFLINE BANNER ═══ -->
+<div class="offline-banner" id="offlineBanner">⚠ No internet connection — showing last known data</div>
+
+<!-- ═══ INDICES BAR ═══ -->
+<div class="indices-bar" id="indicesBar">
+  <div class="idx-card" onclick="switchTab('chain')">
+    <div class="idx-name" style="color:var(--nifty)">NIFTY 50</div>
+    <div class="idx-ltp" id="q-26000-ltp">—</div>
+    <div class="idx-chg" id="q-26000-chg">—</div>
+  </div>
+  <div class="idx-card" onclick="switchTab('chain')">
+    <div class="idx-name" style="color:var(--sensex)">SENSEX</div>
+    <div class="idx-ltp" id="q-1-ltp">—</div>
+    <div class="idx-chg" id="q-1-chg">—</div>
+  </div>
+  <div class="idx-card" onclick="switchTab('chain')">
+    <div class="idx-name">BANK NIFTY</div>
+    <div class="idx-ltp" id="q-26009-ltp">—</div>
+    <div class="idx-chg" id="q-26009-chg">—</div>
+  </div>
+  <div class="idx-card">
+    <div class="idx-name">INDIA VIX</div>
+    <div class="idx-ltp" id="q-26017-ltp">—</div>
+    <div class="idx-chg" id="q-26017-chg">—</div>
+  </div>
+  <div class="idx-card" onclick="switchTab('commodity')">
+    <div class="idx-name" style="color:var(--gold)">GOLD MCX</div>
+    <div class="idx-ltp" id="q-234230-ltp">—</div>
+    <div class="idx-chg" id="q-234230-chg">—</div>
+  </div>
+  <div class="idx-card" onclick="switchTab('commodity')">
+    <div class="idx-name">CRUDE OIL</div>
+    <div class="idx-ltp" id="q-234219-ltp">—</div>
+    <div class="idx-chg" id="q-234219-chg">—</div>
+  </div>
+</div>
+
+<!-- ═══ TOAST NOTIFICATION ═══ -->
+<div class="toast" id="toast">
+  <div class="toast-icon" id="toastIcon">🟢</div>
+  <div>
+    <div class="toast-title" id="toastTitle">Signal Alert</div>
+    <div class="toast-body" id="toastBody">—</div>
+  </div>
+</div>
+
+<!-- ═══ SCROLLABLE APP ═══ -->
+<div class="app">
+
+  <!-- ══════════════════════════════════════ HOME TAB -->
+  <div class="tab-page active" id="tab-home">
+
+    <!-- Market closed note -->
+    <div class="market-closed-note" id="marketClosedNote" style="display:none">
+      ⏰ Market is currently <strong>CLOSED</strong>. Data shown is from last session.<br>
+      <span id="nextOpenStr">Opens next trading day at 9:15 AM IST.</span>
+    </div>
+
+    <!-- Top Signal Banner -->
+    <div class="section-hdr">
+      <span class="section-title">🔥 Best Signal Now</span>
+      <span class="live-badge demo" id="signalBadge" style="font-size:8px;"><span class="live-dot"></span><span id="signalBadgeText">DEMO</span></span>
+    </div>
+
+    <div class="top-signal" id="topSignal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span class="sig-badge call" id="ts-badge">CALL</span>
+        <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);" id="ts-conf">—% CONF</span>
+      </div>
+      <div class="sig-title" id="ts-title">Loading signal...</div>
+      <div class="sig-desc" id="ts-desc">Analyzing market conditions...</div>
+      <div class="sig-meta">
+        <div class="sig-meta-item">
+          <span class="sig-meta-lbl">Entry</span>
+          <span class="sig-meta-val" id="ts-entry">—</span>
+        </div>
+        <div class="sig-meta-item">
+          <span class="sig-meta-lbl">Target</span>
+          <span class="sig-meta-val" id="ts-target">—</span>
+        </div>
+        <div class="sig-meta-item">
+          <span class="sig-meta-lbl">Stop Loss</span>
+          <span class="sig-meta-val neutral" id="ts-sl">—</span>
+        </div>
+        <div class="sig-meta-item">
+          <span class="sig-meta-lbl">R:R Ratio</span>
+          <span class="sig-meta-val" id="ts-rr">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analysis Score -->
+    <div class="section-hdr">
+      <span class="section-title">Market Bias</span>
+      <span style="font-family:'Space Mono',monospace;font-size:10px;color:var(--call);" id="biasLabel">ANALYZING...</span>
+    </div>
+
+    <div class="score-wrap">
+      <div class="score-label-row">
+        <span style="font-family:'Barlow Condensed',sans-serif;font-size:10px;letter-spacing:1.5px;color:var(--muted);">TECHNICAL CONFLUENCE</span>
+      </div>
+      <div class="score-row"><span class="score-lbl">RSI</span><div class="score-track"><div class="score-fill" id="sc-rsi" style="width:50%"></div></div><span class="score-pct" id="sc-rsi-v">—</span></div>
+      <div class="score-row"><span class="score-lbl">OI / PCR</span><div class="score-track"><div class="score-fill" id="sc-oi" style="width:50%"></div></div><span class="score-pct" id="sc-oi-v">—</span></div>
+      <div class="score-row"><span class="score-lbl">Max Pain</span><div class="score-track"><div class="score-fill" id="sc-mp" style="width:50%"></div></div><span class="score-pct" id="sc-mp-v">—</span></div>
+      <div class="score-row"><span class="score-lbl">VIX Trend</span><div class="score-track"><div class="score-fill" id="sc-vix" style="width:50%"></div></div><span class="score-pct" id="sc-vix-v">—</span></div>
+    </div>
+
+    <!-- Key Indicators -->
+    <div class="section-hdr" style="margin-top:4px;">
+      <span class="section-title">Key Indicators</span>
+    </div>
+    <div class="ind-grid">
+      <div class="ind-card">
+        <div class="ind-lbl">PCR (OI)</div>
+        <div class="ind-val pos" id="ind-pcr">—</div>
+        <div class="ind-sub" id="ind-pcr-sub">—</div>
+        <div class="ind-bar"><div class="ind-fill" id="ind-pcr-bar" style="width:50%"></div></div>
+      </div>
+      <div class="ind-card">
+        <div class="ind-lbl">India VIX</div>
+        <div class="ind-val pos" id="ind-vix">—</div>
+        <div class="ind-sub" id="ind-vix-sub">—</div>
+        <div class="ind-bar"><div class="ind-fill" id="ind-vix-bar" style="width:20%"></div></div>
+      </div>
+      <div class="ind-card">
+        <div class="ind-lbl">Max Pain</div>
+        <div class="ind-val" style="color:var(--neutral)" id="ind-mp">—</div>
+        <div class="ind-sub">NIFTY Expiry</div>
+        <div class="ind-bar"><div class="ind-fill neutral" style="width:60%"></div></div>
+      </div>
+      <div class="ind-card">
+        <div class="ind-lbl">Market Mode</div>
+        <div class="ind-val pos" id="ind-mode">—</div>
+        <div class="ind-sub" id="ind-mode-sub">Equity segment</div>
+        <div class="ind-bar"><div class="ind-fill" id="ind-mode-bar" style="width:50%"></div></div>
+      </div>
+    </div>
+
+    <!-- Signals -->
+    <div class="section-hdr" style="margin-top:4px;">
+      <span class="section-title">Live Signals</span>
+      <span class="section-badge" id="sigCount">0 Active</span>
+    </div>
+
+    <div class="filter-row">
+      <button class="chip active" onclick="filterSig('all',this)">All</button>
+      <button class="chip" onclick="filterSig('call',this)">Call</button>
+      <button class="chip" onclick="filterSig('put',this)">Put</button>
+      <button class="chip" onclick="filterSig('buy',this)">Buy</button>
+      <button class="chip" onclick="filterSig('sell',this)">Sell</button>
+      <button class="chip" onclick="filterSig('index',this)">Index F&O</button>
+      <button class="chip" onclick="filterSig('commodity',this)">Commodity</button>
+    </div>
+
+    <div class="sig-feed" id="sigFeed"></div>
+    <div class="spacer"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════ CHAIN TAB -->
+  <div class="tab-page" id="tab-chain">
+    <div class="section-hdr">
+      <span class="section-title">Options Chain</span>
+      <span class="live-badge demo" id="chainLiveBadge" style="font-size:8px;"><span class="live-dot"></span>LIVE</span>
+    </div>
+
+    <div class="filter-row">
+      <button class="chip active" onclick="switchChainSym('NIFTY','27 FEB',this)">NIFTY</button>
+      <button class="chip" onclick="switchChainSym('BANKNIFTY','26 FEB',this)">BANK NIFTY</button>
+      <button class="chip" onclick="switchChainSym('SENSEX','28 FEB',this)">SENSEX</button>
+      <button class="chip" onclick="switchChainSym('FINNIFTY','27 FEB',this)">FIN NIFTY</button>
+    </div>
+
+    <div class="chain-wrap">
+      <div class="chain-hdr">
+        <span class="chain-title" id="chainLabel">NIFTY 50</span>
+        <select class="expiry-sel" id="expirySelect">
+          <option>27 FEB</option><option>06 MAR</option><option>27 MAR</option>
+        </select>
+      </div>
+      <div class="chain-col-hdr">
+        <span>CALL LTP · OI</span>
+        <span>STRIKE</span>
+        <span>PUT LTP · OI</span>
+      </div>
+      <div id="chainBody">
+        <div style="padding:24px;text-align:center;font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);">
+          Loading chain data...
+        </div>
+      </div>
+    </div>
+
+    <!-- OI Wall Analysis -->
+    <div class="section-hdr" style="margin-top:8px;">
+      <span class="section-title">OI Support / Resistance</span>
+    </div>
+    <div class="chain-wrap">
+      <div class="chain-hdr">
+        <span class="chain-title">MAX OI CONCENTRATION</span>
+        <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--neutral);">KEY LEVELS</span>
+      </div>
+      <div id="oiWalls"></div>
+    </div>
+    <div class="spacer"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════ COMMODITY TAB -->
+  <div class="tab-page" id="tab-commodity">
+    <div class="section-hdr">
+      <span class="section-title">MCX Commodities</span>
+      <span class="live-badge demo" style="font-size:8px;"><span class="live-dot"></span>MCX LIVE</span>
+    </div>
+
+    <div class="comm-grid" id="commGrid">
+      <!-- Rendered by JS -->
+    </div>
+
+    <!-- Commodity Signals -->
+    <div class="section-hdr" style="margin-top:8px;">
+      <span class="section-title">Commodity Signals</span>
+    </div>
+    <div class="sig-feed" id="commSigFeed"></div>
+
+    <!-- MCX Market Note -->
+    <div class="market-closed-note" id="mcxNote" style="margin-top:10px;">
+      📦 MCX hours: <strong>9:00 AM – 11:30 PM IST</strong> (Mon–Fri)<br>
+      Commodity F&O: Gold, Silver, Crude Oil, Natural Gas, Copper
+    </div>
+    <div class="spacer"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════ WATCHLIST TAB -->
+  <div class="tab-page" id="tab-watch">
+    <div class="section-hdr">
+      <span class="section-title">F&O Watchlist</span>
+    </div>
+    <div class="watch-list" id="watchList"></div>
+    <div class="spacer"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════ SETTINGS TAB -->
+  <div class="tab-page" id="tab-settings">
+    <div class="section-hdr"><span class="section-title">Settings & API</span></div>
+
+    <!-- API Status -->
+    <div class="api-status demo" id="apiStatusCard">
+      <div class="api-status-title" id="apiStatusTitle">🟡 Demo Mode — Add Credentials for Live Data</div>
+      <div class="api-status-row" id="apiStatusRow">
+        <span class="api-chip warn">ANGEL ONE: NOT SET</span>
+        <span class="api-chip warn">PRICES: SIMULATED</span>
+        <span class="api-chip warn">CHAIN: DEMO</span>
+      </div>
+    </div>
+
+    <div class="settings-wrap">
+      <div class="settings-group">
+        <div class="settings-group-title">🔑 Angel One Credentials</div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">Edit credentials.js</div><div class="settings-sub">Set API_KEY, CLIENT_CODE, PASSWORD, TOTP_SECRET in js/angelone.js</div></div>
+          <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--neutral);">MANUAL</span>
+        </div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">SmartAPI Portal</div><div class="settings-sub">smartapi.angelbroking.com</div></div>
+          <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--accent);">→</span>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">🔔 Notifications</div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">Push Alerts</div><div class="settings-sub">Signal notifications</div></div>
+          <button class="toggle on" id="notifToggle" onclick="toggleNotif(this)"></button>
+        </div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">Strong Signals Only</div><div class="settings-sub">Confidence ≥ 80%</div></div>
+          <button class="toggle" onclick="this.classList.toggle('on')"></button>
+        </div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">Sound Alert</div><div class="settings-sub">Beep on new signal</div></div>
+          <button class="toggle on" id="soundToggle" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">📊 Signal Filters</div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">Min Confidence</div><div class="settings-sub">Below this, signals are hidden</div></div>
+          <span style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);">65%</span>
+        </div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">Equity F&O</div><div class="settings-sub">NIFTY, BANKNIFTY, SENSEX</div></div>
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">Commodities</div><div class="settings-sub">MCX Gold, Silver, Crude</div></div>
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">ℹ️ About</div>
+        <div class="settings-row">
+          <div><div class="settings-lbl">Version</div><div class="settings-sub">OptionsPulse v2.0</div></div>
+          <span style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);">v2.0</span>
+        </div>
+        <div class="settings-row" style="flex-direction:column;align-items:flex-start;">
+          <div class="settings-lbl">⚠️ Disclaimer</div>
+          <div class="settings-sub" style="margin-top:4px;line-height:1.5;">This app is for educational and analysis purposes only. Not SEBI registered investment advice. Options and F&O trading involves significant risk. Always use stop-losses. Trade only with capital you can afford to lose.</div>
+        </div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+  </div>
+
+</div><!-- end .app -->
+
+<!-- ═══ BOTTOM NAV ═══ -->
+<nav class="bottom-nav">
+  <button class="nav-item active" id="nav-home" onclick="switchTab('home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+    Signals
+  </button>
+  <button class="nav-item" id="nav-chain" onclick="switchTab('chain')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+    Chain
+  </button>
+  <button class="nav-item" id="nav-commodity" onclick="switchTab('commodity')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>
+    Commodity
+  </button>
+  <button class="nav-item" id="nav-watch" onclick="switchTab('watch')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+    Watchlist
+  </button>
+  <button class="nav-item" id="nav-settings" onclick="switchTab('settings')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    Settings
+  </button>
+</nav>
+
+<!-- ═══ ANGEL ONE API SERVICE (INLINE) ═══ -->
+<script>
+/**
+ * OptionsPulse — Angel One SmartAPI Service
+ * Handles: Login, Live Quotes, Options Chain, Market Status
+ * Works directly from browser (Angel One allows CORS)
+ * 
+ * SETUP: Edit CONFIG below with your credentials
+ */
+
+// ============================================================
+// ⚙️  YOUR CREDENTIALS — EDIT THESE
+// ============================================================
+const CONFIG = {
+  API_KEY:      "mfY7SYG7",       // From smartapi.angelbroking.com
+  CLIENT_CODE:  "AACD822212",   // Your Angel One login ID (e.g. A123456)
+  PASSWORD:     "2711",          // Your 4-digit MPIN
+  TOTP_SECRET:  "7599838a-2ed5-4629-9952-45c61932b7e6",   // 32-char secret from SmartAPI TOTP setup
+
+  // Refresh token every 10 mins (Angel sessions last till midnight)
+  TOKEN_REFRESH_MS: 10 * 60 * 1000,
+
+  // How often to poll prices (ms) — Angel free tier: min 1000ms
+  PRICE_REFRESH_MS: 3000,
+
+  // How often to fetch options chain — don't poll too fast
+  CHAIN_REFRESH_MS: 15000,
+
+  BASE_URL: "https://apiconnect.angelone.in",
+};
+
+// ============================================================
+// TOKEN IDs — NSE & NFO Instrument Tokens
+// Full list: https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json
+// ============================================================
+const TOKENS = {
+  // Index spot tokens (NSE segment)
+  "NIFTY50":   { token: "26000", exchange: "NSE", name: "NIFTY 50" },
+  "SENSEX":    { token: "1",     exchange: "BSE", name: "SENSEX" },
+  "BANKNIFTY": { token: "26009", exchange: "NSE", name: "BANK NIFTY" },
+  "FINNIFTY":  { token: "26037", exchange: "NSE", name: "FIN NIFTY" },
+  "MIDCPNIFTY":{ token: "26074", exchange: "NSE", name: "MIDCAP NIFTY" },
+  "VIX":       { token: "26017", exchange: "NSE", name: "INDIA VIX" },
+
+  // MCX Commodity tokens
+  "GOLD":      { token: "234230", exchange: "MCX", name: "GOLD" },
+  "SILVER":    { token: "234235", exchange: "MCX", name: "SILVER" },
+  "CRUDEOIL":  { token: "234219", exchange: "MCX", name: "CRUDE OIL" },
+  "NATURALGAS":{ token: "234230", exchange: "MCX", name: "NAT GAS" },
+  "COPPER":    { token: "234226", exchange: "MCX", name: "COPPER" },
+};
+
+// ============================================================
+// EXPIRY DATES — Update these every week manually
+// Format: "DDMMMYYYY" e.g. "27FEB2025"
+// ============================================================
+const EXPIRY = {
+  NIFTY_WEEKLY:   "27FEB2025",
+  NIFTY_MONTHLY:  "27MAR2025",
+  BANKNIFTY_WEEKLY: "26FEB2025",
+  SENSEX_WEEKLY:  "28FEB2025",
+  MCX_MONTHLY:    "28FEB2025",  // Commodity monthly expiry
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let STATE = {
+  jwtToken: null,
+  refreshToken: null,
+  feedToken: null,
+  loggedIn: false,
+  lastLogin: null,
+  prices: {},       // token -> { ltp, open, high, low, close, change, changePct }
+  signals: [],      // generated signals
+  chains: {},       // symbol -> chain data array
+  ws: null,         // WebSocket instance
+};
+
+// ============================================================
+// TOTP GENERATOR (built-in, no library needed)
+// Based on RFC 6238
+// ============================================================
+class TOTP {
+  static base32Decode(str) {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let bits = 0, value = 0;
+    const output = [];
+    str = str.replace(/=+$/, "").toUpperCase();
+    for (const char of str) {
+      const idx = alphabet.indexOf(char);
+      if (idx === -1) continue;
+      value = (value << 5) | idx;
+      bits += 5;
+      if (bits >= 8) {
+        output.push((value >>> (bits - 8)) & 255);
+        bits -= 8;
+      }
+    }
+    return new Uint8Array(output);
+  }
+
+  static async generate(secret) {
+    const key = this.base32Decode(secret);
+    const epoch = Math.floor(Date.now() / 1000);
+    const counter = Math.floor(epoch / 30);
+    const counterBuf = new ArrayBuffer(8);
+    const view = new DataView(counterBuf);
+    view.setUint32(4, counter, false);
+    const cryptoKey = await crypto.subtle.importKey(
+      "raw", key, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]
+    );
+    const sig = await crypto.subtle.sign("HMAC", cryptoKey, counterBuf);
+    const sigBytes = new Uint8Array(sig);
+    const offset = sigBytes[19] & 0xf;
+    const code = (
+      ((sigBytes[offset] & 0x7f) << 24) |
+      ((sigBytes[offset + 1] & 0xff) << 16) |
+      ((sigBytes[offset + 2] & 0xff) << 8) |
+      (sigBytes[offset + 3] & 0xff)
+    ) % 1000000;
+    return code.toString().padStart(6, "0");
+  }
+}
+
+// ============================================================
+// API HELPERS
+// ============================================================
+async function apiCall(endpoint, method = "GET", body = null, auth = true) {
+  const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+    "X-UserType": "USER",
+    "X-SourceID": "WEB",
+    "X-ClientLocalIP": "127.0.0.1",
+    "X-ClientPublicIP": "127.0.0.1",
+    "X-MACAddress": "00:00:00:00:00:00",
+    "X-PrivateKey": CONFIG.API_KEY,
+  };
+  if (auth && STATE.jwtToken) {
+    headers["Authorization"] = `Bearer ${STATE.jwtToken}`;
+  }
+  const opts = { method, headers };
+  if (body) opts.body = JSON.stringify(body);
+
+  const res = await fetch(`${CONFIG.BASE_URL}${endpoint}`, opts);
+  if (!res.ok) throw new Error(`API error: ${res.status} ${res.statusText}`);
+  return res.json();
+}
+
+// ============================================================
+// LOGIN
+// ============================================================
+async function login() {
+  if (CONFIG.API_KEY === "YOUR_API_KEY_HERE") {
+    console.warn("⚠️ Angel One credentials not set — running in DEMO mode");
+    STATE.loggedIn = false;
+    return false;
+  }
+
+  try {
+    const totp = await TOTP.generate(CONFIG.TOTP_SECRET);
+    const resp = await apiCall(
+      "/rest/auth/angelbroking/user/v1/loginByPassword",
+      "POST",
+      { clientcode: CONFIG.CLIENT_CODE, password: CONFIG.PASSWORD, totp },
+      false
+    );
+
+    if (resp.status && resp.data) {
+      STATE.jwtToken = resp.data.jwtToken;
+      STATE.refreshToken = resp.data.refreshToken;
+      STATE.feedToken = resp.data.feedToken;
+      STATE.loggedIn = true;
+      STATE.lastLogin = Date.now();
+      console.log("✅ Angel One login successful");
+      dispatchEvent(new CustomEvent("api:login", { detail: { success: true } }));
+      return true;
+    } else {
+      throw new Error(resp.message || "Login failed");
+    }
+  } catch (e) {
+    console.error("❌ Login error:", e.message);
+    STATE.loggedIn = false;
+    dispatchEvent(new CustomEvent("api:login", { detail: { success: false, error: e.message } }));
+    return false;
+  }
+}
+
+// ============================================================
+// REFRESH TOKEN
+// ============================================================
+async function refreshToken() {
+  if (!STATE.refreshToken) return;
+  try {
+    const resp = await apiCall(
+      "/rest/secure/angelbroking/user/v1/getNewTokens",
+      "POST",
+      { refreshToken: STATE.refreshToken }
+    );
+    if (resp.status && resp.data) {
+      STATE.jwtToken = resp.data.jwtToken;
+      STATE.feedToken = resp.data.feedToken;
+      console.log("🔄 Token refreshed");
+    }
+  } catch (e) {
+    console.warn("Token refresh failed, re-logging in...");
+    await login();
+  }
+}
+
+// ============================================================
+// GET LIVE QUOTES (REST polling fallback)
+// ============================================================
+async function fetchLiveQuotes(tokenMap) {
+  // tokenMap = { "NSE": ["26000","26009"], "MCX": ["234230"] }
+  try {
+    const resp = await apiCall(
+      "/rest/secure/angelbroking/market/v1/quote/",
+      "POST",
+      { mode: "FULL", exchangeTokens: tokenMap }
+    );
+    if (resp.status && resp.data && resp.data.fetched) {
+      resp.data.fetched.forEach(item => {
+        STATE.prices[item.symbolToken] = {
+          ltp: item.ltp,
+          open: item.open,
+          high: item.high,
+          low: item.low,
+          close: item.close,
+          change: item.ltp - item.close,
+          changePct: ((item.ltp - item.close) / item.close * 100).toFixed(2),
+          oi: item.opnInterest || 0,
+          volume: item.tradeVolume || 0,
+          symbol: item.tradingSymbol,
+        };
+      });
+      dispatchEvent(new CustomEvent("market:priceUpdate", { detail: STATE.prices }));
+    }
+  } catch (e) {
+    console.warn("Quote fetch error:", e.message);
+  }
+}
+
+// ============================================================
+// GET OPTIONS CHAIN
+// ============================================================
+async function fetchOptionsChain(symbol, expiry) {
+  try {
+    const resp = await apiCall(
+      "/rest/secure/angelbroking/marketData/v1/optionChain",
+      "POST",
+      { name: symbol, expirydate: expiry }
+    );
+    if (resp.status && resp.data) {
+      STATE.chains[symbol] = parseOptionsChain(resp.data, symbol);
+      dispatchEvent(new CustomEvent("market:chainUpdate", {
+        detail: { symbol, chain: STATE.chains[symbol] }
+      }));
+      return STATE.chains[symbol];
+    }
+  } catch (e) {
+    console.warn(`Chain fetch error (${symbol}):`, e.message);
+    return null;
+  }
+}
+
+function parseOptionsChain(raw, symbol) {
+  if (!raw || !Array.isArray(raw)) return [];
+  return raw.map(row => ({
+    strike: row.strikePrice,
+    call: {
+      ltp: row.CE?.lastPrice || 0,
+      oi: row.CE?.openInterest || 0,
+      oiChange: row.CE?.changeinOpenInterest || 0,
+      volume: row.CE?.totalTradedVolume || 0,
+      iv: row.CE?.impliedVolatility || 0,
+      token: row.CE?.token || "",
+    },
+    put: {
+      ltp: row.PE?.lastPrice || 0,
+      oi: row.PE?.openInterest || 0,
+      oiChange: row.PE?.changeinOpenInterest || 0,
+      volume: row.PE?.totalTradedVolume || 0,
+      iv: row.PE?.impliedVolatility || 0,
+      token: row.PE?.token || "",
+    }
+  })).sort((a, b) => a.strike - b.strike);
+}
+
+// ============================================================
+// WEBSOCKET LIVE FEED (for real-time ticks)
+// ============================================================
+function startWebSocket(tokenSubscriptions) {
+  if (!STATE.feedToken || !STATE.loggedIn) return;
+
+  const wsUrl = `wss://smartapisocket.angelone.in/smart-stream`;
+
+  STATE.ws = new WebSocket(wsUrl);
+  STATE.ws.binaryType = "arraybuffer";
+
+  STATE.ws.onopen = () => {
+    console.log("🟢 WebSocket connected");
+    const req = {
+      action: 1,  // subscribe
+      params: {
+        mode: 3,  // Full mode (LTP + OI + depth)
+        tokenList: tokenSubscriptions,
+      }
+    };
+    STATE.ws.send(JSON.stringify(req));
+    dispatchEvent(new CustomEvent("ws:connected"));
+  };
+
+  STATE.ws.onmessage = (event) => {
+    const tick = parseWebSocketTick(event.data);
+    if (tick) {
+      STATE.prices[tick.token] = tick;
+      dispatchEvent(new CustomEvent("market:tick", { detail: tick }));
+    }
+  };
+
+  STATE.ws.onerror = (err) => {
+    console.warn("WebSocket error — falling back to REST polling");
+    dispatchEvent(new CustomEvent("ws:error"));
+  };
+
+  STATE.ws.onclose = () => {
+    console.log("WebSocket closed — reconnecting in 5s");
+    dispatchEvent(new CustomEvent("ws:disconnected"));
+    setTimeout(() => startWebSocket(tokenSubscriptions), 5000);
+  };
+}
+
+function parseWebSocketTick(data) {
+  try {
+    if (data instanceof ArrayBuffer) {
+      const view = new DataView(data);
+      const token = String.fromCharCode(...new Uint8Array(data, 0, 25)).replace(/\0/g, '');
+      const ltp = view.getInt32(35, false) / 100;
+      const oi  = view.getInt32(55, false);
+      return { token: token.trim(), ltp, oi, time: Date.now() };
+    }
+    return JSON.parse(data);
+  } catch { return null; }
+}
+
+// ============================================================
+// MARKET HOURS CHECK (IST)
+// ============================================================
+function getMarketStatus() {
+  const now = new Date();
+  // Convert to IST (UTC+5:30)
+  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+  const ist = new Date(utc + 5.5 * 3600000);
+
+  const day = ist.getDay(); // 0=Sun, 6=Sat
+  const h = ist.getHours();
+  const m = ist.getMinutes();
+  const totalMin = h * 60 + m;
+
+  const isWeekend = (day === 0 || day === 6);
+
+  // NSE/BSE: 9:15–15:30 IST
+  const equityOpen  = 9 * 60 + 15;
+  const equityClose = 15 * 60 + 30;
+  const equityPreOpen = 9 * 60; // pre-open session
+
+  // MCX: 9:00–23:30 IST (Mon-Fri), 9:00–23:55 IST weekdays
+  const mcxOpen  = 9 * 60;
+  const mcxClose = 23 * 60 + 30;
+
+  const equityLive = !isWeekend && totalMin >= equityOpen && totalMin <= equityClose;
+  const equityPreOpenSession = !isWeekend && totalMin >= equityPreOpen && totalMin < equityOpen;
+  const mcxLive   = !isWeekend && totalMin >= mcxOpen && totalMin <= mcxClose;
+
+  // Next open time
+  let nextOpen = null;
+  if (!equityLive) {
+    const nextDay = isWeekend ? (day === 6 ? 2 : 1) : (totalMin > equityClose ? 1 : 0);
+    const base = new Date(ist);
+    base.setDate(base.getDate() + nextDay);
+    base.setHours(9, 15, 0, 0);
+    nextOpen = base;
+  }
+
+  return {
+    equity: { live: equityLive, preOpen: equityPreOpenSession },
+    mcx: { live: mcxLive },
+    ist,
+    day,
+    isWeekend,
+    nextOpen,
+    timeStr: `${ist.getHours().toString().padStart(2,'0')}:${ist.getMinutes().toString().padStart(2,'0')}:${ist.getSeconds().toString().padStart(2,'0')} IST`
+  };
+}
+
+// ============================================================
+// SIGNAL ENGINE — Core analysis (runs in browser)
+// ============================================================
+const SignalEngine = {
+  priceHistory: {},  // symbol -> [prices]
+
+  addPrice(symbol, price) {
+    if (!this.priceHistory[symbol]) this.priceHistory[symbol] = [];
+    this.priceHistory[symbol].push(price);
+    if (this.priceHistory[symbol].length > 100) {
+      this.priceHistory[symbol].shift();
+    }
+  },
+
+  rsi(prices, period = 14) {
+    if (prices.length < period + 1) return 50;
+    let gains = 0, losses = 0;
+    for (let i = prices.length - period; i < prices.length; i++) {
+      const diff = prices[i] - prices[i - 1];
+      if (diff > 0) gains += diff; else losses -= diff;
+    }
+    const rs = gains / (losses || 0.0001);
+    return +(100 - 100 / (1 + rs)).toFixed(2);
+  },
+
+  maxPain(chain) {
+    if (!chain || chain.length === 0) return 0;
+    let minLoss = Infinity, maxPainStrike = 0;
+    chain.forEach(test => {
+      let loss = 0;
+      chain.forEach(row => {
+        if (test.strike > row.strike) loss += row.call.oi * (test.strike - row.strike);
+        if (test.strike < row.strike) loss += row.put.oi * (row.strike - test.strike);
+      });
+      if (loss < minLoss) { minLoss = loss; maxPainStrike = test.strike; }
+    });
+    return maxPainStrike;
+  },
+
+  pcr(chain) {
+    if (!chain || chain.length === 0) return 1;
+    const totalCall = chain.reduce((s, r) => s + r.call.oi, 0);
+    const totalPut  = chain.reduce((s, r) => s + r.put.oi, 0);
+    return totalCall > 0 ? +(totalPut / totalCall).toFixed(2) : 1;
+  },
+
+  analyze(symbol, spotPrice, chain) {
+    if (!chain || chain.length === 0) return null;
+
+    const spot = parseFloat(spotPrice);
+    this.addPrice(symbol, spot);
+
+    const prices = this.priceHistory[symbol] || [spot];
+    const rsi = this.rsi(prices);
+    const pcr = this.pcr(chain);
+    const maxPainStrike = this.maxPain(chain);
+    const lotSize = { NIFTY: 75, BANKNIFTY: 30, SENSEX: 10, FINNIFTY: 40 }[symbol] || 50;
+
+    // ATM strike (nearest 50 for NIFTY, 100 for BANKNIFTY, 200 for SENSEX)
+    const interval = symbol === "SENSEX" ? 200 : symbol === "BANKNIFTY" ? 100 : 50;
+    const atm = Math.round(spot / interval) * interval;
+
+    // === SCORING ===
+    let score = 0;
+    const reasons = [];
+
+    // RSI
+    if (rsi > 60 && rsi < 80)      { score += 22; reasons.push(`RSI ${rsi} — bullish momentum`); }
+    else if (rsi > 50 && rsi <= 60) { score += 10; reasons.push(`RSI ${rsi} — mild bullish`); }
+    else if (rsi < 40 && rsi > 20)  { score -= 22; reasons.push(`RSI ${rsi} — bearish momentum`); }
+    else if (rsi < 50 && rsi >= 40) { score -= 10; reasons.push(`RSI ${rsi} — mild bearish`); }
+
+    // PCR
+    if (pcr < 0.65)      { score += 25; reasons.push(`PCR ${pcr} — strong bullish (call dominant)`); }
+    else if (pcr < 0.85) { score += 15; reasons.push(`PCR ${pcr} — bullish bias`); }
+    else if (pcr > 1.35) { score -= 25; reasons.push(`PCR ${pcr} — strong bearish (put dominant)`); }
+    else if (pcr > 1.10) { score -= 15; reasons.push(`PCR ${pcr} — bearish bias`); }
+
+    // Max Pain
+    if (spot > maxPainStrike * 1.003)       { score += 15; reasons.push(`Price ${spot.toFixed(0)} above max pain ${maxPainStrike}`); }
+    else if (spot < maxPainStrike * 0.997)  { score -= 15; reasons.push(`Price ${spot.toFixed(0)} below max pain ${maxPainStrike}`); }
+
+    // OI buildup: highest call OI strike = resistance, highest put OI = support
+    const maxCallOI = chain.reduce((a, b) => b.call.oi > a.call.oi ? b : a, chain[0]);
+    const maxPutOI  = chain.reduce((a, b) => b.put.oi > a.put.oi ? b : a, chain[0]);
+
+    if (maxCallOI.strike > spot && maxCallOI.strike <= spot + interval * 4) {
+      score += 12; reasons.push(`Max call OI wall at ${maxCallOI.strike} (resistance → target)`);
+    }
+    if (maxPutOI.strike < spot && maxPutOI.strike >= spot - interval * 4) {
+      score += 12; reasons.push(`Max put OI support at ${maxPutOI.strike} (strong floor)`);
+    }
+
+    // Determine direction
+    const direction = score > 0 ? "CALL" : "PUT";
+    const confidence = Math.min(Math.round(Math.abs(score) * 1.4), 94);
+
+    if (confidence < 60) return null; // Low confidence — skip
+
+    // Select best strike
+    const targetStrike = direction === "CALL" ? atm + interval : atm - interval;
+    const strikeData = chain.find(r => r.strike === targetStrike) ||
+                       chain.find(r => r.strike === atm);
+
+    const premium = direction === "CALL"
+      ? strikeData?.call?.ltp || 0
+      : strikeData?.put?.ltp  || 0;
+
+    const entry  = premium > 0 ? `₹${(premium * 0.95).toFixed(0)}–${(premium * 1.05).toFixed(0)}` : "N/A";
+    const target = premium > 0 ? `₹${(premium * 1.75).toFixed(0)}` : "N/A";
+    const sl     = premium > 0 ? `₹${(premium * 0.45).toFixed(0)}` : "N/A";
+
+    return {
+      id: Date.now(),
+      symbol,
+      type: direction,
+      option: `${symbol} ${targetStrike} ${direction === "CALL" ? "CE" : "PE"}`,
+      optionSymbol: `${symbol}${EXPIRY.NIFTY_WEEKLY}${targetStrike}${direction === "CALL" ? "CE" : "PE"}`,
+      strike: targetStrike,
+      premium: premium > 0 ? `₹${premium.toFixed(2)}` : "N/A",
+      entry, target, sl,
+      rr: "1:1.75",
+      confidence,
+      reasons,
+      rsi, pcr,
+      maxPain: maxPainStrike,
+      spotPrice: spot,
+      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+      lotSize,
+      category: "index",
+    };
+  },
+
+  // Commodity signal (simpler — based on price trend + OI)
+  analyzeCommodity(symbol, spot, prevClose, openInterest) {
+    const change = ((spot - prevClose) / prevClose) * 100;
+    const reasons = [];
+    let score = 0;
+
+    if (change > 0.5)       { score += 30; reasons.push(`Strong up move +${change.toFixed(2)}%`); }
+    else if (change > 0.2)  { score += 15; reasons.push(`Moderate up move +${change.toFixed(2)}%`); }
+    else if (change < -0.5) { score -= 30; reasons.push(`Strong down move ${change.toFixed(2)}%`); }
+    else if (change < -0.2) { score -= 15; reasons.push(`Moderate down move ${change.toFixed(2)}%`); }
+
+    if (openInterest > 0) {
+      reasons.push(`OI: ${(openInterest / 1000).toFixed(1)}K lots`);
+      score += change > 0 ? 10 : -10;
+    }
+
+    const direction = score > 0 ? "BUY" : "SELL";
+    const confidence = Math.min(Math.round(Math.abs(score) * 1.3), 88);
+
+    if (confidence < 55) return null;
+
+    return {
+      id: Date.now() + Math.random(),
+      symbol,
+      type: direction,
+      option: `${symbol} FUTURES`,
+      confidence,
+      reasons,
+      changePct: change.toFixed(2),
+      spot: `₹${spot.toFixed(0)}`,
+      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+      category: "commodity",
+    };
+  }
+};
+
+// ============================================================
+// MAIN INIT — call this on page load
+// ============================================================
+async function initAngelOne() {
+  const status = getMarketStatus();
+  dispatchEvent(new CustomEvent("market:statusUpdate", { detail: status }));
+
+  const ok = await login();
+
+  if (ok) {
+    // Start periodic price refresh
+    await startPriceRefresh();
+
+    // Start options chain refresh
+    await startChainRefresh();
+
+    // Refresh token periodically
+    setInterval(refreshToken, CONFIG.TOKEN_REFRESH_MS);
+  } else {
+    // DEMO MODE — simulate prices with realistic movement
+    console.log("🎭 Running in DEMO mode — add credentials for live data");
+    startDemoMode();
+  }
+
+  // Market status update every second (always runs)
+  setInterval(() => {
+    const s = getMarketStatus();
+    dispatchEvent(new CustomEvent("market:statusUpdate", { detail: s }));
+  }, 1000);
+}
+
+// ============================================================
+// PRICE REFRESH LOOP
+// ============================================================
+async function startPriceRefresh() {
+  const fetchAll = async () => {
+    if (!STATE.loggedIn) return;
+    await fetchLiveQuotes({
+      NSE: [TOKENS.NIFTY50.token, TOKENS.BANKNIFTY.token, TOKENS.FINNIFTY.token, TOKENS.VIX.token],
+      BSE: [TOKENS.SENSEX.token],
+      MCX: [TOKENS.GOLD.token, TOKENS.SILVER.token, TOKENS.CRUDEOIL.token],
+    });
+    // Generate signals from fresh data
+    generateAllSignals();
+  };
+
+  await fetchAll();
+  setInterval(fetchAll, CONFIG.PRICE_REFRESH_MS);
+}
+
+// ============================================================
+// CHAIN REFRESH LOOP
+// ============================================================
+async function startChainRefresh() {
+  const fetchAll = async () => {
+    if (!STATE.loggedIn) return;
+    const status = getMarketStatus();
+    if (!status.equity.live) return;  // Only fetch chain during market hours
+
+    await Promise.all([
+      fetchOptionsChain("NIFTY", EXPIRY.NIFTY_WEEKLY),
+      fetchOptionsChain("BANKNIFTY", EXPIRY.BANKNIFTY_WEEKLY),
+      fetchOptionsChain("SENSEX", EXPIRY.SENSEX_WEEKLY),
+    ]);
+  };
+
+  await fetchAll();
+  setInterval(fetchAll, CONFIG.CHAIN_REFRESH_MS);
+}
+
+// ============================================================
+// SIGNAL GENERATION
+// ============================================================
+function generateAllSignals() {
+  const newSignals = [];
+
+  // Equity index signals
+  ["NIFTY", "BANKNIFTY", "SENSEX", "FINNIFTY"].forEach(sym => {
+    const tokenKey = sym === "NIFTY" ? "NIFTY50" : sym;
+    const priceData = STATE.prices[TOKENS[tokenKey]?.token];
+    const chain = STATE.chains[sym];
+    if (priceData && chain) {
+      const sig = SignalEngine.analyze(sym, priceData.ltp, chain);
+      if (sig) newSignals.push(sig);
+    }
+  });
+
+  // Commodity signals
+  const commMap = { GOLD: "GOLD", SILVER: "SILVER", CRUDEOIL: "CRUDEOIL" };
+  Object.entries(commMap).forEach(([sym, tk]) => {
+    const p = STATE.prices[TOKENS[tk]?.token];
+    if (p && p.close) {
+      const sig = SignalEngine.analyzeCommodity(sym, p.ltp, p.close, p.oi);
+      if (sig) newSignals.push(sig);
+    }
+  });
+
+  if (newSignals.length > 0) {
+    // Merge with existing, keep last 20 unique
+    newSignals.forEach(ns => {
+      const exists = STATE.signals.find(s => s.symbol === ns.symbol && s.type === ns.type);
+      if (!exists) STATE.signals.unshift(ns);
+      else if (ns.confidence > exists.confidence) {
+        Object.assign(exists, ns); // Update with better signal
+      }
+    });
+    STATE.signals = STATE.signals.slice(0, 20);
+    dispatchEvent(new CustomEvent("signals:update", { detail: STATE.signals }));
+  }
+}
+
+// ============================================================
+// DEMO MODE — realistic simulated prices (no credentials)
+// ============================================================
+function startDemoMode() {
+  const BASE = {
+    "26000":  { ltp: 22419.95, close: 22276.75, name: "NIFTY 50" },
+    "1":      { ltp: 73828.43, close: 73338.75, name: "SENSEX" },
+    "26009":  { ltp: 48162.30, close: 48249.70, name: "BANK NIFTY" },
+    "26037":  { ltp: 20941.10, close: 20878.80, name: "FIN NIFTY" },
+    "26017":  { ltp: 14.23,    close: 15.05,    name: "INDIA VIX" },
+    "234230": { ltp: 61842,    close: 61550,    name: "GOLD" },
+    "234235": { ltp: 73210,    close: 72800,    name: "SILVER" },
+    "234219": { ltp: 6824,     close: 6798,     name: "CRUDE OIL" },
+  };
+
+  Object.entries(BASE).forEach(([token, data]) => {
+    STATE.prices[token] = {
+      ...data, change: data.ltp - data.close,
+      changePct: ((data.ltp - data.close) / data.close * 100).toFixed(2),
+      oi: Math.floor(Math.random() * 5000000),
+      symbol: token,
+    };
+  });
+
+  // Add demo signals
+  STATE.signals = DEMO_SIGNALS;
+  dispatchEvent(new CustomEvent("market:priceUpdate", { detail: STATE.prices }));
+  dispatchEvent(new CustomEvent("signals:update", { detail: STATE.signals }));
+
+  // Simulate live ticks
+  setInterval(() => {
+    Object.entries(STATE.prices).forEach(([token, data]) => {
+      const volatility = token === "1" ? 30 : token === "26009" ? 15 : token === "234230" ? 8 : 6;
+      const prev = data.ltp;
+      data.ltp = Math.max(data.close * 0.9, prev + (Math.random() - 0.488) * volatility);
+      data.change = data.ltp - data.close;
+      data.changePct = ((data.ltp - data.close) / data.close * 100).toFixed(2);
+    });
+    dispatchEvent(new CustomEvent("market:priceUpdate", { detail: { ...STATE.prices } }));
+  }, 2000);
+}
+
+// ============================================================
+// DEMO SIGNALS (shown when not logged in)
+// ============================================================
+const DEMO_SIGNALS = [
+  {
+    id: 1, symbol: "NIFTY", type: "CALL", option: "NIFTY 22500 CE",
+    strike: 22500, premium: "₹74.20", entry: "₹70–78", target: "₹130", sl: "₹33",
+    rr: "1:1.75", confidence: 84,
+    reasons: ["RSI 63 — bullish momentum", "PCR 0.72 — call dominant", "Max pain 22400 below spot"],
+    rsi: 63, pcr: 0.72, maxPain: 22400, category: "index", time: "Demo",
+  },
+  {
+    id: 2, symbol: "BANKNIFTY", type: "PUT", option: "BANKNIFTY 48000 PE",
+    strike: 48000, premium: "₹58.40", entry: "₹55–62", target: "₹100", sl: "₹27",
+    rr: "1:1.6", confidence: 77,
+    reasons: ["RSI 42 — bearish momentum", "Rejection at 48200 resistance", "Heavy put OI at 48000"],
+    rsi: 42, pcr: 1.18, maxPain: 47800, category: "index", time: "Demo",
+  },
+  {
+    id: 3, symbol: "GOLD", type: "BUY", option: "GOLD FUTURES",
+    confidence: 71, reasons: ["Strong up move +0.47%", "OI: 12.4K lots increasing"],
+    changePct: "0.47", spot: "₹61,842", category: "commodity", time: "Demo",
+  },
+  {
+    id: 4, symbol: "SENSEX", type: "CALL", option: "SENSEX 74000 CE",
+    strike: 74000, premium: "₹185", entry: "₹175–195", target: "₹320", sl: "₹85",
+    rr: "1:1.75", confidence: 68,
+    reasons: ["RSI 58 — approaching bullish zone", "PCR 0.81 — slight call bias"],
+    rsi: 58, pcr: 0.81, maxPain: 73800, category: "index", time: "Demo",
+  },
+  {
+    id: 5, symbol: "CRUDEOIL", type: "SELL", option: "CRUDEOIL FUTURES",
+    confidence: 63, reasons: ["Moderate down move -0.36%", "Resistance at 6850 level"],
+    changePct: "-0.36", spot: "₹6,824", category: "commodity", time: "Demo",
+  },
+];
+
+
+</script>
+
+<script>
+// ══════════════════════════════════════════════
+// UI STATE
+// ══════════════════════════════════════════════
+let allSignals = [];
+let currentFilter = 'all';
+let currentChainSym = 'NIFTY';
+let isLoggedIn = false;
+let toastTimeout = null;
+let audioCtx = null;
+
+// ══════════════════════════════════════════════
+// TAB SWITCHING
+// ══════════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const page = document.getElementById('tab-' + tab);
+  const nav  = document.getElementById('nav-' + tab);
+  if (page) page.classList.add('active');
+  if (nav)  nav.classList.add('active');
+
+  // Load chain when switching to chain tab
+  if (tab === 'chain') renderChain(currentChainSym);
+  if (tab === 'commodity') renderCommodities();
+  if (tab === 'watch') renderWatchlist();
+}
+
+// ══════════════════════════════════════════════
+// FORMAT HELPERS
+// ══════════════════════════════════════════════
+function fmt(n, dec = 2) {
+  if (n == null || isNaN(n)) return '—';
+  return parseFloat(n).toLocaleString('en-IN', {
+    minimumFractionDigits: dec,
+    maximumFractionDigits: dec,
+  });
+}
+
+function fmtShort(n) {
+  if (n == null || isNaN(n)) return '—';
+  if (n >= 10000000) return (n / 10000000).toFixed(1) + 'Cr';
+  if (n >= 100000)   return (n / 100000).toFixed(1) + 'L';
+  if (n >= 1000)     return (n / 1000).toFixed(1) + 'K';
+  return n.toString();
+}
+
+function chgClass(c) {
+  c = parseFloat(c);
+  if (c > 0.01) return 'pos';
+  if (c < -0.01) return 'neg';
+  return 'flat';
+}
+
+function chgArrow(c) {
+  c = parseFloat(c);
+  if (c > 0.01) return '▲ +';
+  if (c < -0.01) return '▼ ';
+  return '';
+}
+
+// ══════════════════════════════════════════════
+// PRICE UPDATE — update all index tiles
+// ══════════════════════════════════════════════
+function updatePriceDisplay(prices) {
+  const map = {
+    '26000': { symKey: 'NIFTY50', dec: 2 },
+    '1':     { symKey: 'SENSEX',  dec: 2 },
+    '26009': { symKey: 'BANKNIFTY', dec: 2 },
+    '26037': { symKey: 'FINNIFTY', dec: 2 },
+    '26017': { symKey: 'VIX', dec: 2 },
+    '234230': { symKey: 'GOLD', dec: 0 },
+    '234219': { symKey: 'CRUDEOIL', dec: 0 },
+    '234235': { symKey: 'SILVER', dec: 0 },
+  };
+
+  Object.entries(prices).forEach(([token, d]) => {
+    const ltpEl = document.getElementById(`q-${token}-ltp`);
+    const chgEl = document.getElementById(`q-${token}-chg`);
+    if (!ltpEl || !chgEl) return;
+
+    const dec = (map[token] || {}).dec ?? 2;
+    const ltp = parseFloat(d.ltp);
+    const chgPct = parseFloat(d.changePct);
+    const chg = parseFloat(d.change);
+
+    ltpEl.textContent = fmt(ltp, dec);
+    const sign = chg >= 0 ? '▲ +' : '▼ ';
+    chgEl.textContent = `${sign}${fmt(Math.abs(chg), dec)} (${Math.abs(chgPct).toFixed(2)}%)`;
+    chgEl.className = `idx-chg ${chgClass(chg)}`;
+  });
+
+  // Update VIX indicator
+  const vixData = prices['26017'];
+  if (vixData) {
+    const vix = parseFloat(vixData.ltp);
+    const vixEl = document.getElementById('ind-vix');
+    const vixSub = document.getElementById('ind-vix-sub');
+    const vixBar = document.getElementById('ind-vix-bar');
+    if (vixEl) {
+      vixEl.textContent = fmt(vix, 2);
+      vixEl.className = 'ind-val ' + (vix < 15 ? 'pos' : vix > 20 ? 'neg' : '');
+      vixSub.textContent = vix < 12 ? 'Very Low — Buy options' : vix < 16 ? 'Low — Favorable' : vix < 20 ? 'Moderate' : 'High — Options expensive';
+      vixBar.style.width = Math.min(vix * 3, 100) + '%';
+      vixBar.className = 'ind-fill ' + (vix < 15 ? '' : vix > 20 ? 'put' : 'neutral');
+
+      // VIX score card
+      const vixScore = Math.max(0, Math.round((20 - vix) / 20 * 100));
+      const scVix = document.getElementById('sc-vix');
+      const scVixV = document.getElementById('sc-vix-v');
+      if (scVix) { scVix.style.width = vixScore + '%'; scVixV.textContent = vixScore + '%'; }
+    }
+  }
+}
+
+// ══════════════════════════════════════════════
+// MARKET STATUS UPDATE
+// ══════════════════════════════════════════════
+function onMarketStatus(detail) {
+  const timeEl = document.getElementById('marketTime');
+  if (timeEl) timeEl.textContent = detail.timeStr;
+
+  const note = document.getElementById('marketClosedNote');
+  const nextEl = document.getElementById('nextOpenStr');
+
+  if (!detail.equity.live) {
+    if (note) note.style.display = 'block';
+    if (nextEl && detail.nextOpen) {
+      nextEl.textContent = `Next session opens: ${detail.nextOpen.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} at 9:15 AM IST`;
+    }
+  } else {
+    if (note) note.style.display = 'none';
+  }
+
+  // MCX note
+  const mcxNote = document.getElementById('mcxNote');
+  if (mcxNote) {
+    mcxNote.style.display = detail.mcx.live ? 'none' : 'block';
+  }
+}
+
+// ══════════════════════════════════════════════
+// SIGNALS
+// ══════════════════════════════════════════════
+function onSignalsUpdate(signals) {
+  allSignals = signals;
+  renderSignalFeed(signals);
+  if (signals.length > 0) updateTopSignal(signals[0]);
+
+  // Update PCR and indicators from first index signal
+  const idxSig = signals.find(s => s.category === 'index');
+  if (idxSig) {
+    updateIndicators(idxSig);
+  }
+
+  // Show toast for first high-confidence signal
+  const strong = signals.find(s => s.confidence >= 80);
+  if (strong) {
+    showToast(strong);
+  }
+}
+
+function updateTopSignal(sig) {
+  const isCall = sig.type === 'CALL' || sig.type === 'BUY';
+  const banner = document.getElementById('topSignal');
+  if (banner) {
+    banner.className = `top-signal${isCall ? '' : ' put-mode'}`;
+  }
+  setText('ts-badge', sig.type);
+  const badge = document.getElementById('ts-badge');
+  if (badge) badge.className = `sig-badge ${sig.type.toLowerCase()}`;
+
+  setText('ts-conf', `${sig.confidence}% CONFIDENCE`);
+  setText('ts-title', sig.category === 'commodity'
+    ? `${sig.symbol} — ${sig.option}`
+    : `${sig.symbol} ${sig.strike || ''} ${sig.type === 'CALL' ? 'CE' : sig.type === 'PUT' ? 'PE' : ''}`
+  );
+  setText('ts-desc', sig.reasons?.join(' · ') || '—');
+  setText('ts-entry', sig.entry || '—');
+  setText('ts-target', sig.target || '—');
+  setText('ts-sl', sig.sl || '—');
+  setText('ts-rr', sig.rr || '—');
+
+  const entryEl = document.getElementById('ts-entry');
+  if (entryEl) entryEl.className = `sig-meta-val ${isCall ? '' : 'put'}`;
+
+  // Bias label
+  const bias = document.getElementById('biasLabel');
+  if (bias) {
+    bias.textContent = isCall ? '▲ BULLISH' : '▼ BEARISH';
+    bias.style.color = isCall ? 'var(--call)' : 'var(--put)';
+  }
+}
+
+function updateIndicators(sig) {
+  // RSI
+  const rsi = sig.rsi || 50;
+  const rsiPct = Math.round(rsi);
+  setWidth('sc-rsi', rsiPct);
+  setText('sc-rsi-v', rsiPct + '%');
+  const rsiEl = document.getElementById('sc-rsi');
+  if (rsiEl) rsiEl.className = `score-fill${rsi < 45 ? ' bear' : ''}`;
+
+  // PCR
+  const pcr = sig.pcr || 1;
+  document.getElementById('ind-pcr').textContent = pcr.toFixed(2);
+  const pcrBullPct = Math.round(Math.max(0, (1.5 - pcr) / 1.5 * 100));
+  setWidth('sc-oi', pcrBullPct);
+  setText('sc-oi-v', pcrBullPct + '%');
+  document.getElementById('ind-pcr-sub').textContent = pcr < 0.75 ? 'Bullish ↑' : pcr > 1.2 ? 'Bearish ↓' : 'Neutral';
+  setWidth('ind-pcr-bar', Math.max(0, Math.min(100, pcrBullPct)));
+  const pcrBarEl = document.getElementById('ind-pcr-bar');
+  if (pcrBarEl) pcrBarEl.className = `ind-fill${pcr > 1.2 ? ' put' : pcr > 0.95 ? ' neutral' : ''}`;
+
+  // Max Pain
+  const mp = sig.maxPain;
+  if (mp) {
+    setText('ind-mp', fmt(mp, 0));
+    const spot = sig.spotPrice;
+    const mpPct = spot > mp ? 70 : 35;
+    setWidth('sc-mp', mpPct);
+    setText('sc-mp-v', mpPct + '%');
+  }
+
+  // Market mode
+  const status = getMarketStatus();
+  const modeEl = document.getElementById('ind-mode');
+  const modeSub = document.getElementById('ind-mode-sub');
+  if (modeEl) {
+    if (status.equity.live) {
+      modeEl.textContent = 'OPEN'; modeEl.className = 'ind-val pos';
+      modeSub.textContent = 'NSE/BSE Live';
+    } else if (status.mcx.live) {
+      modeEl.textContent = 'MCX'; modeEl.className = 'ind-val';
+      modeSub.textContent = 'Equity closed, MCX open';
+    } else {
+      modeEl.textContent = 'CLOSED'; modeEl.className = 'ind-val neg';
+      modeSub.textContent = 'Weekend / after hours';
+    }
+  }
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+function setWidth(id, pct) {
+  const el = document.getElementById(id);
+  if (el) el.style.width = Math.max(0, Math.min(100, pct)) + '%';
+}
+
+// ══════════════════════════════════════════════
+// RENDER SIGNAL FEED
+// ══════════════════════════════════════════════
+function renderSignalFeed(signals) {
+  const feed = document.getElementById('sigFeed');
+  if (!feed) return;
+
+  const filtered = signals.filter(s => {
+    if (currentFilter === 'all') return true;
+    if (currentFilter === 'call') return s.type === 'CALL';
+    if (currentFilter === 'put')  return s.type === 'PUT';
+    if (currentFilter === 'buy')  return s.type === 'BUY';
+    if (currentFilter === 'sell') return s.type === 'SELL';
+    if (currentFilter === 'index') return s.category === 'index';
+    if (currentFilter === 'commodity') return s.category === 'commodity';
+    return true;
+  });
+
+  document.getElementById('sigCount').textContent = filtered.length + ' Active';
+
+  if (filtered.length === 0) {
+    feed.innerHTML = `<div style="padding:24px;text-align:center;font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);">No signals for this filter right now.<br>Market analyzing...</div>`;
+    return;
+  }
+
+  feed.innerHTML = filtered.map((s, i) => {
+    const isCall = s.type === 'CALL' || s.type === 'BUY';
+    const confRing = s.confidence >= 80 ? (isCall ? '' : ' put') : ' medium';
+    const cardClass = `sig-card ${isCall ? '' : s.type === 'PUT' ? 'put-card' : 'sell-card'} ${s.confidence >= 80 ? 'strong' : ''}`;
+
+    const tagColor = isCall
+      ? 'background:rgba(0,232,122,0.12);color:var(--call)'
+      : 'background:rgba(255,51,102,0.12);color:var(--put)';
+
+    let statsHtml = '';
+    if (s.category === 'index') {
+      statsHtml = `
+        <span class="stat-pill premium">Entry: ${s.entry || '—'}</span>
+        <span class="stat-pill ${isCall ? 'call' : 'put'}">Target: ${s.target || '—'}</span>
+        <span class="stat-pill">SL: ${s.sl || '—'}</span>
+        <span class="stat-pill">R:R ${s.rr || '—'}</span>
+        <span class="stat-pill">Premium: ${s.premium || '—'}</span>`;
+    } else {
+      statsHtml = `
+        <span class="stat-pill ${isCall ? 'buy' : 'sell'}">${s.changePct > 0 ? '+' : ''}${s.changePct}%</span>
+        <span class="stat-pill">LTP: ${s.spot || '—'}</span>`;
+    }
+
+    return `<div class="${cardClass}" style="animation-delay:${i * 0.06}s">
+      <div class="conf-ring${confRing}">${s.confidence}%</div>
+      <div class="card-content">
+        <div class="card-top">
+          <div>
+            <span class="card-sym">${s.symbol}</span>
+            <span class="card-tag" style="${tagColor}">${s.type}</span>
+          </div>
+          <span class="card-time">${s.time}</span>
+        </div>
+        <div class="card-option">${s.option || '—'}</div>
+        <div class="card-desc">${(s.reasons || []).join(' · ')}</div>
+        <div class="card-stats">${statsHtml}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Also render commodity signals feed
+  const commFeed = document.getElementById('commSigFeed');
+  if (commFeed) {
+    const commSigs = signals.filter(s => s.category === 'commodity');
+    if (commSigs.length > 0) {
+      commFeed.innerHTML = feed.innerHTML; // reuse same cards
+    }
+  }
+}
+
+function filterSig(type, btn) {
+  document.querySelectorAll('.filter-row .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilter = type;
+  renderSignalFeed(allSignals);
+}
+
+// ══════════════════════════════════════════════
+// OPTIONS CHAIN RENDER
+// ══════════════════════════════════════════════
+function switchChainSym(sym, expLabel, btn) {
+  document.querySelectorAll('#tab-chain .filter-row .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  currentChainSym = sym;
+  document.getElementById('chainLabel').textContent = sym === 'BANKNIFTY' ? 'BANK NIFTY' : sym;
+  document.getElementById('expirySelect').innerHTML = `<option>${expLabel}</option>`;
+  renderChain(sym);
+}
+
+function renderChain(sym) {
+  const chain = STATE.chains[sym];
+  const body  = document.getElementById('chainBody');
+  if (!body) return;
+
+  if (!chain || chain.length === 0) {
+    // Use demo chain data
+    renderDemoChain(sym);
+    return;
+  }
+
+  const spotData = STATE.prices[TOKENS[sym === 'NIFTY' ? 'NIFTY50' : sym === 'BANKNIFTY' ? 'BANKNIFTY' : 'SENSEX']?.token];
+  const spot = spotData ? parseFloat(spotData.ltp) : 0;
+  const interval = sym === 'SENSEX' ? 200 : sym === 'BANKNIFTY' ? 100 : 50;
+  const atm = Math.round(spot / interval) * interval;
+
+  const maxCallOI = Math.max(...chain.map(r => r.call.oi));
+  const maxPutOI  = Math.max(...chain.map(r => r.put.oi));
+
+  // Show ±10 strikes around ATM
+  const nearby = chain.filter(r => Math.abs(r.strike - atm) <= interval * 8)
+                      .slice(-10).concat().slice(0, 12);
+
+  body.innerHTML = nearby.map(row => {
+    const isAtm = row.strike === atm;
+    const callPct = maxCallOI > 0 ? Math.round(row.call.oi / maxCallOI * 100) : 0;
+    const putPct  = maxPutOI  > 0 ? Math.round(row.put.oi  / maxPutOI  * 100) : 0;
+
+    return `<div class="chain-row${isAtm ? ' atm' : ''}">
+      <div class="c-call" style="position:relative;">
+        <div class="oi-bar call" style="width:${callPct}%"></div>
+        <div style="position:relative;">${fmt(row.call.ltp, 2)}</div>
+        <div class="oi-sub" style="position:relative;">${fmtShort(row.call.oi)} OI</div>
+      </div>
+      <div class="c-strike">${row.strike >= 1000 ? (row.strike / 1000).toFixed(1) + 'k' : row.strike}</div>
+      <div class="c-put" style="position:relative;">
+        <div class="oi-bar put" style="width:${putPct}%;right:0;left:auto;"></div>
+        <div style="position:relative;">${fmt(row.put.ltp, 2)}</div>
+        <div class="oi-sub" style="position:relative;">${fmtShort(row.put.oi)} OI</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Render OI walls
+  renderOIWalls(chain);
+}
+
+function renderDemoChain(sym) {
+  const body = document.getElementById('chainBody');
+  const BASE = { NIFTY: 22400, BANKNIFTY: 48000, SENSEX: 73800, FINNIFTY: 20900 };
+  const INTERVAL = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 200, FINNIFTY: 50 };
+  const base = BASE[sym] || 22400;
+  const intv = INTERVAL[sym] || 50;
+
+  const rows = [];
+  for (let i = -5; i <= 5; i++) {
+    const strike = base + i * intv;
+    const dist = Math.abs(i);
+    const callBase = Math.max(2, (5 - dist) * 20 + Math.random() * 10);
+    const putBase  = Math.max(2, dist * 18 + Math.random() * 8);
+    rows.push({
+      strike,
+      call: { ltp: callBase.toFixed(2), oi: Math.floor((6 - dist) * 3000000 * Math.random()) },
+      put:  { ltp: putBase.toFixed(2),  oi: Math.floor(dist * 2500000 * Math.random()) },
+      atm: i === 0,
+    });
+  }
+
+  const maxCallOI = Math.max(...rows.map(r => r.call.oi));
+  const maxPutOI  = Math.max(...rows.map(r => r.put.oi));
+
+  body.innerHTML = rows.map(row => {
+    const callPct = maxCallOI > 0 ? Math.round(row.call.oi / maxCallOI * 100) : 0;
+    const putPct  = maxPutOI  > 0 ? Math.round(row.put.oi  / maxPutOI  * 100) : 0;
+    return `<div class="chain-row${row.atm ? ' atm' : ''}">
+      <div class="c-call" style="position:relative;">
+        <div class="oi-bar call" style="width:${callPct}%"></div>
+        <div style="position:relative;">${row.call.ltp}</div>
+        <div class="oi-sub" style="position:relative;">${fmtShort(row.call.oi)} OI</div>
+      </div>
+      <div class="c-strike">${row.strike >= 1000 ? (row.strike / 1000).toFixed(1) + 'k' : row.strike}</div>
+      <div class="c-put" style="position:relative;">
+        <div class="oi-bar put" style="width:${putPct}%;right:0;left:auto;"></div>
+        <div style="position:relative;">${row.put.ltp}</div>
+        <div class="oi-sub" style="position:relative;">${fmtShort(row.put.oi)} OI</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Render demo OI walls
+  document.getElementById('oiWalls').innerHTML = `
+    <div style="padding:12px 14px;font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);">
+      CALL RESISTANCE: <span style="color:var(--call)">${base + intv * 2}</span> (Max Call OI Wall)<br><br>
+      PUT SUPPORT: <span style="color:var(--put)">${base - intv * 2}</span> (Max Put OI Wall)<br><br>
+      MAX PAIN: <span style="color:var(--neutral)">${base}</span><br><br>
+      <span style="color:var(--s2)">— Demo data shown — add credentials for live OI —</span>
+    </div>`;
+}
+
+function renderOIWalls(chain) {
+  const walls = document.getElementById('oiWalls');
+  if (!walls || !chain) return;
+
+  const sorted = [...chain].sort((a, b) => b.call.oi - a.call.oi).slice(0, 3);
+  const pSorted = [...chain].sort((a, b) => b.put.oi - a.put.oi).slice(0, 3);
+
+  walls.innerHTML = sorted.map(r => `
+    <div style="display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--border);">
+      <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--call);width:36px;">CALL</span>
+      <span style="font-family:'Space Mono',monospace;font-size:10px;font-weight:700;width:58px;">${r.strike}</span>
+      <div style="flex:1;height:14px;background:var(--s2);border-radius:3px;overflow:hidden;">
+        <div style="height:100%;background:rgba(0,232,122,0.25);border-radius:3px;width:${Math.round(r.call.oi / sorted[0].call.oi * 100)}%;display:flex;align-items:center;padding:0 4px;">
+          <span style="font-family:'Space Mono',monospace;font-size:8px;color:var(--call);">${fmtShort(r.call.oi)}</span>
+        </div>
+      </div>
+      <span style="font-size:9px;color:var(--call);width:60px;text-align:right;">Resistance</span>
+    </div>
+  `).join('') + pSorted.map(r => `
+    <div style="display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--border);">
+      <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--put);width:36px;">PUT</span>
+      <span style="font-family:'Space Mono',monospace;font-size:10px;font-weight:700;width:58px;">${r.strike}</span>
+      <div style="flex:1;height:14px;background:var(--s2);border-radius:3px;overflow:hidden;">
+        <div style="height:100%;background:rgba(255,51,102,0.25);border-radius:3px;width:${Math.round(r.put.oi / pSorted[0].put.oi * 100)}%;display:flex;align-items:center;padding:0 4px;">
+          <span style="font-family:'Space Mono',monospace;font-size:8px;color:var(--put);">${fmtShort(r.put.oi)}</span>
+        </div>
+      </div>
+      <span style="font-size:9px;color:var(--put);width:60px;text-align:right;">Support</span>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════════
+// COMMODITIES
+// ══════════════════════════════════════════════
+const COMM_INFO = {
+  '234230': { name: 'GOLD',       unit: '₹/10g MCX',  icon: '🥇' },
+  '234235': { name: 'SILVER',     unit: '₹/kg MCX',   icon: '🥈' },
+  '234219': { name: 'CRUDE OIL',  unit: '₹/bbl MCX',  icon: '🛢️' },
+  '234226': { name: 'COPPER',     unit: '₹/kg MCX',   icon: '🔶' },
+  '234220': { name: 'NAT GAS',    unit: '₹/mmBtu',    icon: '🔥' },
+};
+
+function renderCommodities() {
+  const grid = document.getElementById('commGrid');
+  if (!grid) return;
+
+  const tokens = ['234230', '234235', '234219', '234226'];
+  grid.innerHTML = tokens.map(tok => {
+    const info = COMM_INFO[tok] || { name: tok, unit: 'MCX', icon: '📦' };
+    const p = STATE.prices[tok];
+    const ltp = p ? fmt(p.ltp, 0) : '—';
+    const chg = p ? parseFloat(p.changePct) : 0;
+    const posNeg = chg >= 0 ? 'pos' : 'neg';
+    const sign = chg >= 0 ? '+' : '';
+
+    return `<div class="comm-card ${posNeg}">
+      <div class="comm-name">${info.icon} ${info.name}</div>
+      <div class="comm-ltp ${posNeg}">₹${ltp}</div>
+      <div class="comm-chg ${posNeg}">${chg >= 0 ? '▲' : '▼'} ${sign}${chg.toFixed(2)}%</div>
+      <div class="comm-unit">${info.unit}</div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════
+// WATCHLIST
+// ══════════════════════════════════════════════
+const WATCHLIST_TOKENS = [
+  { tok: '26000',  sym: 'NIFTY 50',    name: 'Index',             dec: 2 },
+  { tok: '26009',  sym: 'BANK NIFTY',  name: 'Index',             dec: 2 },
+  { tok: '1',      sym: 'SENSEX',      name: 'Index BSE',         dec: 2 },
+  { tok: '234230', sym: 'GOLD',        name: 'MCX Commodity',     dec: 0 },
+  { tok: '234219', sym: 'CRUDE OIL',   name: 'MCX Commodity',     dec: 0 },
+  { tok: '234235', sym: 'SILVER',      name: 'MCX Commodity',     dec: 0 },
+  { tok: '26037',  sym: 'FIN NIFTY',   name: 'Index',             dec: 2 },
+  { tok: '26017',  sym: 'INDIA VIX',   name: 'Volatility Index',  dec: 2 },
+];
+
+function renderWatchlist() {
+  const list = document.getElementById('watchList');
+  if (!list) return;
+  list.innerHTML = WATCHLIST_TOKENS.map(item => {
+    const p = STATE.prices[item.tok];
+    const ltp = p ? fmt(p.ltp, item.dec) : '—';
+    const chg = p ? parseFloat(p.change) : 0;
+    const chgPct = p ? parseFloat(p.changePct) : 0;
+    const posNeg = chg >= 0 ? 'pos' : 'neg';
+    const sign = chg >= 0 ? '+' : '';
+
+    return `<div class="watch-card ${posNeg}">
+      <div>
+        <div class="watch-sym">${item.sym}</div>
+        <div class="watch-name">${item.name}</div>
+      </div>
+      <div>
+        <div class="watch-ltp ${posNeg}">₹${ltp}</div>
+        <div class="watch-chg ${posNeg}">${chg >= 0 ? '▲' : '▼'} ${sign}${fmt(Math.abs(chg), item.dec)} (${Math.abs(chgPct).toFixed(2)}%)</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════
+// TOAST NOTIFICATION
+// ══════════════════════════════════════════════
+function showToast(sig) {
+  const toast = document.getElementById('toast');
+  const isCall = sig.type === 'CALL' || sig.type === 'BUY';
+  document.getElementById('toastIcon').textContent = isCall ? '🟢' : '🔴';
+  document.getElementById('toastTitle').textContent = `${sig.type} SIGNAL — ${sig.symbol}`;
+  document.getElementById('toastBody').textContent =
+    sig.category === 'index'
+      ? `${sig.option} | Premium: ${sig.premium} | Conf: ${sig.confidence}%`
+      : `${sig.option} | ${sig.changePct > 0 ? '+' : ''}${sig.changePct}% | Conf: ${sig.confidence}%`;
+
+  toast.className = `toast${isCall ? '' : ' put-toast'}`;
+
+  clearTimeout(toastTimeout);
+  setTimeout(() => toast.classList.add('show'), 50);
+  toastTimeout = setTimeout(() => toast.classList.remove('show'), 6000);
+
+  // Browser notification
+  if (Notification.permission === 'granted') {
+    new Notification(`OptionsPulse: ${sig.type} — ${sig.symbol}`, {
+      body: document.getElementById('toastBody').textContent,
+      icon: 'icons/icon-192.png',
+      tag: 'signal',
+    });
+  }
+
+  // Sound
+  playSignalSound(isCall);
+}
+
+function playSignalSound(isCall) {
+  const soundOn = document.getElementById('soundToggle')?.classList.contains('on');
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value = isCall ? 880 : 440;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.4);
+  } catch (e) {}
+}
+
+// ══════════════════════════════════════════════
+// API STATUS UPDATE
+// ══════════════════════════════════════════════
+function updateAPIStatus(loggedIn) {
+  isLoggedIn = loggedIn;
+  const badge = document.getElementById('liveBadge');
+  const liveText = document.getElementById('liveText');
+  const sigBadge = document.getElementById('signalBadge');
+  const sigBadgeText = document.getElementById('signalBadgeText');
+  const card = document.getElementById('apiStatusCard');
+  const title = document.getElementById('apiStatusTitle');
+  const row = document.getElementById('apiStatusRow');
+
+  if (loggedIn) {
+    badge.className = 'live-badge';
+    liveText.textContent = 'LIVE';
+    sigBadge.className = 'live-badge';
+    sigBadgeText.textContent = 'LIVE';
+    card.className = 'api-status connected';
+    title.textContent = '✅ Connected to Angel One SmartAPI — Live Data';
+    row.innerHTML = `
+      <span class="api-chip ok">ANGEL ONE: CONNECTED</span>
+      <span class="api-chip ok">PRICES: LIVE</span>
+      <span class="api-chip ok">CHAIN: LIVE</span>
+      <span class="api-chip ok">WebSocket: ACTIVE</span>`;
+  } else {
+    badge.className = 'live-badge demo';
+    liveText.textContent = 'DEMO';
+    card.className = 'api-status demo';
+    title.textContent = '🟡 Demo Mode — Simulated Data. Add Angel One API key to go live.';
+    row.innerHTML = `
+      <span class="api-chip warn">API KEY: NOT SET</span>
+      <span class="api-chip warn">PRICES: SIMULATED</span>
+      <span class="api-chip warn">CHAIN: DEMO</span>`;
+  }
+}
+
+// ══════════════════════════════════════════════
+// NOTIFICATIONS
+// ══════════════════════════════════════════════
+function toggleNotif(btn) {
+  btn.classList.toggle('on');
+  if (btn.classList.contains('on')) {
+    Notification.requestPermission().then(p => {
+      if (p !== 'granted') btn.classList.remove('on');
+    });
+  }
+}
+
+// ══════════════════════════════════════════════
+// ONLINE / OFFLINE
+// ══════════════════════════════════════════════
+window.addEventListener('offline', () => {
+  document.getElementById('offlineBanner').classList.add('show');
+});
+window.addEventListener('online', () => {
+  document.getElementById('offlineBanner').classList.remove('show');
+});
+
+// ══════════════════════════════════════════════
+// EVENT LISTENERS — from angelone.js
+// ══════════════════════════════════════════════
+window.addEventListener('api:login', e => {
+  updateAPIStatus(e.detail.success);
+});
+
+window.addEventListener('market:priceUpdate', e => {
+  updatePriceDisplay(e.detail);
+  // Also update watchlist if on that tab
+  const watchTab = document.getElementById('tab-watch');
+  if (watchTab && watchTab.classList.contains('active')) renderWatchlist();
+  // Update comm grid if on commodity tab
+  const commTab = document.getElementById('tab-commodity');
+  if (commTab && commTab.classList.contains('active')) renderCommodities();
+});
+
+window.addEventListener('market:tick', e => {
+  const d = e.detail;
+  const ltpEl = document.getElementById(`q-${d.token}-ltp`);
+  if (ltpEl) ltpEl.textContent = fmt(d.ltp, 2);
+});
+
+window.addEventListener('market:chainUpdate', e => {
+  if (e.detail.symbol === currentChainSym) renderChain(currentChainSym);
+});
+
+window.addEventListener('signals:update', e => {
+  onSignalsUpdate(e.detail);
+});
+
+window.addEventListener('market:statusUpdate', e => {
+  onMarketStatus(e.detail);
+});
+
+// ══════════════════════════════════════════════
+// SERVICE WORKER
+// ══════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ══════════════════════════════════════════════
+// REQUEST NOTIFICATION PERMISSION
+// ══════════════════════════════════════════════
+if ('Notification' in window && Notification.permission === 'default') {
+  setTimeout(() => Notification.requestPermission(), 3000);
+}
+
+// ══════════════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  // Init demo signals immediately
+  onSignalsUpdate(DEMO_SIGNALS);
+  renderDemoChain('NIFTY');
+
+  // Then start Angel One (will go live if credentials set, else demo mode)
+  await initAngelOne();
+
+  // Rotate toast every 30s with fresh signals
+  setInterval(() => {
+    if (allSignals.length > 0) {
+      const idx = Math.floor(Math.random() * Math.min(3, allSignals.length));
+      showToast(allSignals[idx]);
+    }
+  }, 30000);
+
+  // Refresh watchlist every 5s
+  setInterval(() => {
+    const watchTab = document.getElementById('tab-watch');
+    if (watchTab?.classList.contains('active')) renderWatchlist();
+  }, 5000);
+
+  // Initial watchlist
+  setTimeout(renderWatchlist, 500);
+});
+</script>
+</body>
+</html>
