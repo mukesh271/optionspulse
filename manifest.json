@@ -1,7 +1,7 @@
 {
-  "name": "OptionsPulse — F&O + Commodity Intelligence",
+  "name": "OptionsPulse \u2014 F&O + Commodity Intelligence",
   "short_name": "OptionsPulse",
-  "description": "Live F&O and Commodity signal analyzer. NIFTY, BANKNIFTY, SENSEX, MCX. Angel One powered.",
+  "description": "Live F&O and Commodity signal analyzer. NIFTY, BANKNIFTY, SENSEX, MCX Gold, Crude Oil.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -9,35 +9,40 @@
   "background_color": "#030712",
   "theme_color": "#030712",
   "lang": "en-IN",
-  "categories": ["finance", "utilities"],
+  "categories": [
+    "finance",
+    "utilities"
+  ],
   "icons": [
-    { "src": "icons/icon-72.png",   "sizes": "72x72",   "type": "image/png", "purpose": "maskable any" },
-    { "src": "icons/icon-96.png",   "sizes": "96x96",   "type": "image/png", "purpose": "maskable any" },
-    { "src": "icons/icon-128.png",  "sizes": "128x128", "type": "image/png", "purpose": "maskable any" },
-    { "src": "icons/icon-144.png",  "sizes": "144x144", "type": "image/png", "purpose": "maskable any" },
-    { "src": "icons/icon-152.png",  "sizes": "152x152", "type": "image/png", "purpose": "maskable any" },
-    { "src": "icons/icon-192.png",  "sizes": "192x192", "type": "image/png", "purpose": "maskable any" },
-    { "src": "icons/icon-384.png",  "sizes": "384x384", "type": "image/png", "purpose": "maskable any" },
-    { "src": "icons/icon-512.png",  "sizes": "512x512", "type": "image/png", "purpose": "maskable any" }
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj4KICA8cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjMyIiBmaWxsPSIjMDMwNzEyIi8+CiAgPGNpcmNsZSBjeD0iOTYiIGN5PSI5NiIgcj0iODAiIGZpbGw9IiMwZDExMTciLz4KICA8IS0tIENoYXJ0IGJhcnMgLS0+CiAgPHJlY3QgeD0iMzAiIHk9IjExMCIgd2lkdGg9IjE4IiBoZWlnaHQ9IjUwIiByeD0iMyIgZmlsbD0iIzAwZTg3YSIgb3BhY2l0eT0iMC42Ii8+CiAgPHJlY3QgeD0iNTYiIHk9IjkwIiB3aWR0aD0iMTgiIGhlaWdodD0iNzAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIiBvcGFjaXR5PSIwLjgiLz4KICA8cmVjdCB4PSI4MiIgeT0iNjAiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMDAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIi8+CiAgPHJlY3QgeD0iMTA4IiB5PSI3NSIgd2lkdGg9IjE4IiBoZWlnaHQ9Ijg1IiByeD0iMyIgZmlsbD0iIzU4YTZmZiIvPgogIDxyZWN0IHg9IjEzNCIgeT0iNDUiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMTUiIHJ4PSIzIiBmaWxsPSIjZmYzMzY2IiBvcGFjaXR5PSIwLjkiLz4KICA8IS0tIFRyZW5kIGxpbmUgLS0+CiAgPHBvbHlsaW5lIHBvaW50cz0iMzksOTUgNjUsNzUgOTEsNTAgMTE3LDY1IDE0MywzNSIgc3Ryb2tlPSIjZjBiNDI5IiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDwhLS0gT1AgdGV4dCAtLT4KICA8dGV4dCB4PSI5NiIgeT0iMTc4IiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2siIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSI5MDAiIGZpbGw9IiMwMGU4N2EiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGxldHRlci1zcGFjaW5nPSIzIj5PUFRJT05TPC90ZXh0Pgo8L3N2Zz4=",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj4KICA8cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjMyIiBmaWxsPSIjMDMwNzEyIi8+CiAgPGNpcmNsZSBjeD0iOTYiIGN5PSI5NiIgcj0iODAiIGZpbGw9IiMwZDExMTciLz4KICA8IS0tIENoYXJ0IGJhcnMgLS0+CiAgPHJlY3QgeD0iMzAiIHk9IjExMCIgd2lkdGg9IjE4IiBoZWlnaHQ9IjUwIiByeD0iMyIgZmlsbD0iIzAwZTg3YSIgb3BhY2l0eT0iMC42Ii8+CiAgPHJlY3QgeD0iNTYiIHk9IjkwIiB3aWR0aD0iMTgiIGhlaWdodD0iNzAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIiBvcGFjaXR5PSIwLjgiLz4KICA8cmVjdCB4PSI4MiIgeT0iNjAiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMDAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIi8+CiAgPHJlY3QgeD0iMTA4IiB5PSI3NSIgd2lkdGg9IjE4IiBoZWlnaHQ9Ijg1IiByeD0iMyIgZmlsbD0iIzU4YTZmZiIvPgogIDxyZWN0IHg9IjEzNCIgeT0iNDUiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMTUiIHJ4PSIzIiBmaWxsPSIjZmYzMzY2IiBvcGFjaXR5PSIwLjkiLz4KICA8IS0tIFRyZW5kIGxpbmUgLS0+CiAgPHBvbHlsaW5lIHBvaW50cz0iMzksOTUgNjUsNzUgOTEsNTAgMTE3LDY1IDE0MywzNSIgc3Ryb2tlPSIjZjBiNDI5IiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDwhLS0gT1AgdGV4dCAtLT4KICA8dGV4dCB4PSI5NiIgeT0iMTc4IiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2siIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSI5MDAiIGZpbGw9IiMwMGU4N2EiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGxldHRlci1zcGFjaW5nPSIzIj5PUFRJT05TPC90ZXh0Pgo8L3N2Zz4=",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable any"
+    }
   ],
   "shortcuts": [
     {
       "name": "Live Signals",
       "short_name": "Signals",
-      "url": "./index.html#signals",
-      "icons": [{ "src": "icons/icon-96.png", "sizes": "96x96" }]
+      "url": "./index.html",
+      "description": "View live F&O signals"
     },
     {
       "name": "Options Chain",
       "short_name": "Chain",
-      "url": "./index.html#chain",
-      "icons": [{ "src": "icons/icon-96.png", "sizes": "96x96" }]
+      "url": "./index.html"
     },
     {
       "name": "Commodities",
       "short_name": "MCX",
-      "url": "./index.html#commodity",
-      "icons": [{ "src": "icons/icon-96.png", "sizes": "96x96" }]
+      "url": "./index.html"
     }
   ],
   "prefer_related_applications": false
