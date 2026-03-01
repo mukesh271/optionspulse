@@ -1,26 +1,32 @@
-// OptionsPulse Service Worker v2.0
-const CACHE = 'optionspulse-v2';
+// OptionsPulse Service Worker v2.1 — No external icon dependencies
+const CACHE = 'optionspulse-v3';
+
+// Only cache the files we know exist — no icons folder needed
 const STATIC = [
   './',
   './index.html',
-  './js/angelone.js',
   './manifest.json',
-  'https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&display=swap',
 ];
 
-// Install — cache static assets
+// Install
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(STATIC)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then(c => c.addAll(STATIC))
+      .then(() => self.skipWaiting())
+      .catch(err => {
+        console.warn('SW cache error (non-fatal):', err);
+        return self.skipWaiting(); // still activate even if cache fails
+      })
   );
 });
 
 // Activate — clean old caches
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -28,61 +34,64 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
 
-  // Don't cache Angel One API calls
-  if (url.hostname.includes('angelone') || url.hostname.includes('angelbroking')) {
-    e.respondWith(fetch(e.request).catch(() => new Response('{"status":false}', {
-      headers: { 'Content-Type': 'application/json' }
-    })));
-    return;
-  }
+  // Skip non-GET requests
+  if (e.request.method !== 'GET') return;
 
-  // Cache-first for fonts and static assets
-  if (url.hostname.includes('fonts.googleapis') || url.hostname.includes('fonts.gstatic')) {
+  // Don't cache Angel One API calls — always fresh
+  if (url.hostname.includes('angelone') || url.hostname.includes('angelbroking')) {
     e.respondWith(
-      caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
-        const clone = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, clone));
-        return res;
+      fetch(e.request).catch(() => new Response('{"status":false}', {
+        headers: { 'Content-Type': 'application/json' }
       }))
     );
     return;
   }
 
-  // Network first for everything else
+  // Cache-first for Google Fonts
+  if (url.hostname.includes('fonts.googleapis') || url.hostname.includes('fonts.gstatic')) {
+    e.respondWith(
+      caches.match(e.request).then(cached => {
+        if (cached) return cached;
+        return fetch(e.request).then(res => {
+          const clone = res.clone();
+          caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {});
+          return res;
+        });
+      }).catch(() => new Response('', { status: 503 }))
+    );
+    return;
+  }
+
+  // Network first for everything else (app shell)
   e.respondWith(
     fetch(e.request)
       .then(res => {
-        const clone = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, clone));
+        if (res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {});
+        }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request).then(c => c || new Response('Offline', { status: 503 })))
   );
 });
 
-// Push notification handler
+// Push notification — uses emoji as icon fallback (no file needed)
 self.addEventListener('push', e => {
-  const d = e.data ? e.data.json() : { title: 'OptionsPulse', body: 'New signal detected' };
-  e.waitUntil(
-    self.registration.showNotification(d.title || 'OptionsPulse Signal', {
-      body: d.body,
-      icon: './icons/icon-192.png',
-      badge: './icons/icon-72.png',
-      vibrate: [200, 100, 200, 100, 200],
-      data: { url: './' },
-      tag: 'signal',
-      renotify: true,
-      actions: [
-        { action: 'view', title: '👁 View Signal' },
-        { action: 'dismiss', title: 'Dismiss' },
-      ]
-    })
-  );
+  const d = e.data ? e.data.json() : {};
+  const title = d.title || '📊 OptionsPulse Signal';
+  const options = {
+    body: d.body || 'New F&O signal detected',
+    // No icon field — avoids 404 error. Browser uses default.
+    vibrate: [200, 100, 200],
+    data: { url: './' },
+    tag: 'op-signal',
+    renotify: true,
+  };
+  e.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  if (e.action !== 'dismiss') {
-    e.waitUntil(clients.openWindow(e.notification.data?.url || './'));
-  }
+  e.waitUntil(clients.openWindow(e.notification.data?.url || './'));
 });

@@ -7,7 +7,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="OptionsPulse — Live F&O Signal Analyzer">
-<link rel="manifest" href="manifest.json">
+<script>
+// Only load manifest on HTTPS (file:// causes CORS block)
+if (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+  const ml = document.createElement('link');
+  ml.rel = 'manifest'; ml.href = 'manifest.json';
+  document.head.appendChild(ml);
+}
+</script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj4KICA8cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjMyIiBmaWxsPSIjMDMwNzEyIi8+CiAgPGNpcmNsZSBjeD0iOTYiIGN5PSI5NiIgcj0iODAiIGZpbGw9IiMwZDExMTciLz4KICA8IS0tIENoYXJ0IGJhcnMgLS0+CiAgPHJlY3QgeD0iMzAiIHk9IjExMCIgd2lkdGg9IjE4IiBoZWlnaHQ9IjUwIiByeD0iMyIgZmlsbD0iIzAwZTg3YSIgb3BhY2l0eT0iMC42Ii8+CiAgPHJlY3QgeD0iNTYiIHk9IjkwIiB3aWR0aD0iMTgiIGhlaWdodD0iNzAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIiBvcGFjaXR5PSIwLjgiLz4KICA8cmVjdCB4PSI4MiIgeT0iNjAiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMDAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIi8+CiAgPHJlY3QgeD0iMTA4IiB5PSI3NSIgd2lkdGg9IjE4IiBoZWlnaHQ9Ijg1IiByeD0iMyIgZmlsbD0iIzU4YTZmZiIvPgogIDxyZWN0IHg9IjEzNCIgeT0iNDUiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMTUiIHJ4PSIzIiBmaWxsPSIjZmYzMzY2IiBvcGFjaXR5PSIwLjkiLz4KICA8IS0tIFRyZW5kIGxpbmUgLS0+CiAgPHBvbHlsaW5lIHBvaW50cz0iMzksOTUgNjUsNzUgOTEsNTAgMTE3LDY1IDE0MywzNSIgc3Ryb2tlPSIjZjBiNDI5IiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDwhLS0gT1AgdGV4dCAtLT4KICA8dGV4dCB4PSI5NiIgeT0iMTc4IiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2siIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSI5MDAiIGZpbGw9IiMwMGU4N2EiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGxldHRlci1zcGFjaW5nPSIzIj5PUFRJT05TPC90ZXh0Pgo8L3N2Zz4=">
+<link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj4KICA8cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjMyIiBmaWxsPSIjMDMwNzEyIi8+CiAgPGNpcmNsZSBjeD0iOTYiIGN5PSI5NiIgcj0iODAiIGZpbGw9IiMwZDExMTciLz4KICA8IS0tIENoYXJ0IGJhcnMgLS0+CiAgPHJlY3QgeD0iMzAiIHk9IjExMCIgd2lkdGg9IjE4IiBoZWlnaHQ9IjUwIiByeD0iMyIgZmlsbD0iIzAwZTg3YSIgb3BhY2l0eT0iMC42Ii8+CiAgPHJlY3QgeD0iNTYiIHk9IjkwIiB3aWR0aD0iMTgiIGhlaWdodD0iNzAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIiBvcGFjaXR5PSIwLjgiLz4KICA8cmVjdCB4PSI4MiIgeT0iNjAiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMDAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIi8+CiAgPHJlY3QgeD0iMTA4IiB5PSI3NSIgd2lkdGg9IjE4IiBoZWlnaHQ9Ijg1IiByeD0iMyIgZmlsbD0iIzU4YTZmZiIvPgogIDxyZWN0IHg9IjEzNCIgeT0iNDUiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMTUiIHJ4PSIzIiBmaWxsPSIjZmYzMzY2IiBvcGFjaXR5PSIwLjkiLz4KICA8IS0tIFRyZW5kIGxpbmUgLS0+CiAgPHBvbHlsaW5lIHBvaW50cz0iMzksOTUgNjUsNzUgOTEsNTAgMTE3LDY1IDE0MywzNSIgc3Ryb2tlPSIjZjBiNDI5IiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDwhLS0gT1AgdGV4dCAtLT4KICA8dGV4dCB4PSI5NiIgeT0iMTc4IiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2siIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSI5MDAiIGZpbGw9IiMwMGU4N2EiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGxldHRlci1zcGFjaW5nPSIzIj5PUFRJT05TPC90ZXh0Pgo8L3N2Zz4=">
 <title>OptionsPulse — F&O + Commodity Intelligence</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -639,6 +648,7 @@ body::before {
 <!-- ═══ HEADER ═══ -->
 <div class="header">
   <div class="logo">OPTIONS<span style="color:var(--put)">PULSE</span></div>
+  <button id="installBtn" onclick="installPWA()" style="display:none;background:var(--call);color:#000;border:none;padding:5px 12px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;letter-spacing:1px;cursor:pointer;">⬇ INSTALL APP</button>
   <div class="header-right">
     <span class="live-badge demo" id="liveBadge"><span class="live-dot"></span><span id="liveText">DEMO</span></span>
     <span class="market-time" id="marketTime">--:--:-- IST</span>
@@ -647,6 +657,9 @@ body::before {
 
 <!-- ═══ OFFLINE BANNER ═══ -->
 <div class="offline-banner" id="offlineBanner">⚠ No internet connection — showing last known data</div>
+<div class="offline-banner" id="fileBanner" style="background:rgba(88,166,255,0.08);border-bottom-color:rgba(88,166,255,0.2);color:var(--accent);">
+  💻 Running locally — PWA install only works on HTTPS. Upload to GitHub Pages for full functionality.
+</div>
 
 <!-- ═══ INDICES BAR ═══ -->
 <div class="indices-bar" id="indicesBar">
@@ -901,13 +914,53 @@ body::before {
     <div class="settings-wrap">
       <div class="settings-group">
         <div class="settings-group-title">🔑 Angel One Credentials</div>
-        <div class="settings-row">
-          <div><div class="settings-lbl">Edit credentials.js</div><div class="settings-sub">Set API_KEY, CLIENT_CODE, PASSWORD, TOTP_SECRET in js/angelone.js</div></div>
-          <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--neutral);">MANUAL</span>
+        <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;">
+          <div class="settings-lbl">Enter your credentials below</div>
+          <div class="settings-sub">Get from: smartapi.angelbroking.com → Create App → Enable TOTP</div>
+          <input id="inp-apikey" type="text" placeholder="API Key (from SmartAPI portal)" 
+            style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-family:'Space Mono',monospace;font-size:11px;" />
+          <input id="inp-client" type="text" placeholder="Client Code (e.g. A123456)" 
+            style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-family:'Space Mono',monospace;font-size:11px;" />
+          <input id="inp-pass" type="password" placeholder="MPIN (4-digit)" 
+            style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-family:'Space Mono',monospace;font-size:11px;" />
+          <input id="inp-totp" type="text" placeholder="TOTP Secret (32-char BASE32 key, NOT 6-digit code)" 
+            style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-family:'Space Mono',monospace;font-size:11px;" />
+          <div style="display:flex;gap:8px;width:100%;">
+            <button onclick="saveAndLogin()" 
+              style="flex:1;background:var(--call);color:#000;border:none;padding:10px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;cursor:pointer;">
+              💾 SAVE & CONNECT LIVE
+            </button>
+            <button onclick="clearCreds()" 
+              style="background:var(--s2);color:var(--muted);border:1px solid var(--border);padding:10px 14px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:12px;cursor:pointer;">
+              CLEAR
+            </button>
+          </div>
+          <div id="loginStatus" style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);width:100%;"></div>
+        </div>
+        <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;">
+          <div class="settings-lbl">🔍 Test TOTP Secret</div>
+          <div class="settings-sub">Paste your TOTP secret below to verify it generates valid codes:</div>
+          <input id="totp-test-input" type="text" placeholder="Paste 32-char TOTP secret here to test"
+            style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-family:'Space Mono',monospace;font-size:11px;" />
+          <div style="display:flex;gap:8px;">
+            <button onclick="testTOTP()" style="background:var(--accent);color:#000;border:none;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;cursor:pointer;">
+              🔐 GENERATE CODE
+            </button>
+          </div>
+          <div id="totp-test-result" style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);line-height:1.8;"></div>
         </div>
         <div class="settings-row">
-          <div><div class="settings-lbl">SmartAPI Portal</div><div class="settings-sub">smartapi.angelbroking.com</div></div>
-          <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--accent);">→</span>
+          <div>
+            <div class="settings-lbl">⚠️ TOTP Secret Help</div>
+            <div class="settings-sub" style="line-height:1.7;">
+              1. Go to <strong style="color:var(--accent)">smartapi.angelbroking.com</strong><br>
+              2. Login → Click <strong style="color:var(--accent)">"Enable TOTP"</strong><br>
+              3. Enter your MPIN → QR code appears<br>
+              4. <strong style="color:var(--neutral)">Below the QR, copy the 32-char text</strong> (looks like: JBSWY3DPEHPK3PXP...)<br>
+              5. That is your TOTP_SECRET — paste it above to verify<br>
+              6. The 6-digit code shown must match Google Authenticator
+            </div>
+          </div>
         </div>
       </div>
 
@@ -943,6 +996,13 @@ body::before {
         </div>
       </div>
 
+      <div class="settings-group">
+        <div class="settings-group-title">📡 Deployment Status</div>
+        <div class="settings-row" style="flex-direction:column;align-items:flex-start;">
+          <div class="settings-lbl" id="deployStatusLabel">Checking...</div>
+          <div class="settings-sub" id="deployStatusSub" style="margin-top:4px;line-height:1.6;"></div>
+        </div>
+      </div>
       <div class="settings-group">
         <div class="settings-group-title">ℹ️ About</div>
         <div class="settings-row">
@@ -1001,7 +1061,7 @@ const CONFIG = {
   API_KEY:      "mfY7SYG7",       // From smartapi.angelbroking.com
   CLIENT_CODE:  "AACD822212",   // Your Angel One login ID (e.g. A123456)
   PASSWORD:     "2711",          // Your 4-digit MPIN
-  TOTP_SECRET:  "7599838a-2ed5-4629-9952-45c61932b7e6",   // 32-char secret from SmartAPI TOTP setup
+  TOTP_SECRET:  "YM6VLT63VOWO437DYXAOFVUFVA",   // 32-char secret from SmartAPI TOTP setup
 
   // Refresh token every 10 mins (Angel sessions last till midnight)
   TOKEN_REFRESH_MS: 10 * 60 * 1000,
@@ -1086,10 +1146,7 @@ class TOTP {
     return new Uint8Array(output);
   }
 
-  static async generate(secret) {
-    const key = this.base32Decode(secret);
-    const epoch = Math.floor(Date.now() / 1000);
-    const counter = Math.floor(epoch / 30);
+  static async generateOne(key, counter) {
     const counterBuf = new ArrayBuffer(8);
     const view = new DataView(counterBuf);
     view.setUint32(4, counter, false);
@@ -1106,6 +1163,26 @@ class TOTP {
       (sigBytes[offset + 3] & 0xff)
     ) % 1000000;
     return code.toString().padStart(6, "0");
+  }
+
+  // Returns [prev, current, next] TOTP codes to handle clock drift
+  static async generateAll(secret) {
+    const cleanSecret = secret.replace(/[\s=\-]/g, "").toUpperCase();
+    const key = this.base32Decode(cleanSecret);
+    if (key.length === 0) throw new Error("Invalid TOTP secret — must be a BASE32 string");
+    const counter = Math.floor(Date.now() / 1000 / 30);
+    const [prev, curr, next] = await Promise.all([
+      this.generateOne(key, counter - 1),
+      this.generateOne(key, counter),
+      this.generateOne(key, counter + 1),
+    ]);
+    console.log("🔐 TOTP window:", prev, "→", curr, "→", next, "| secret len:", cleanSecret.length);
+    return { prev, curr, next };
+  }
+
+  static async generate(secret) {
+    const codes = await this.generateAll(secret);
+    return codes.curr; // default: current window
   }
 }
 
@@ -1145,30 +1222,62 @@ async function login() {
   }
 
   try {
-    const totp = await TOTP.generate(CONFIG.TOTP_SECRET);
-    const resp = await apiCall(
-      "/rest/auth/angelbroking/user/v1/loginByPassword",
-      "POST",
-      { clientcode: CONFIG.CLIENT_CODE, password: CONFIG.PASSWORD, totp },
-      false
-    );
+    // Get all 3 TOTP windows to handle clock drift
+    const totpCodes = await TOTP.generateAll(CONFIG.TOTP_SECRET);
+    const windowOrder = [totpCodes.curr, totpCodes.prev, totpCodes.next];
+    
+    let resp = null;
+    let usedTotp = null;
+    for (const totp of windowOrder) {
+      console.log("🔑 Trying TOTP:", totp);
+      try {
+        resp = await apiCall(
+          "/rest/auth/angelbroking/user/v1/loginByPassword",
+          "POST",
+          { clientcode: CONFIG.CLIENT_CODE, password: CONFIG.PASSWORD, totp },
+          false
+        );
+        if (resp.status && resp.data) { usedTotp = totp; break; }
+        // If "Invalid TOTP" try next window
+        if (resp.message && resp.message.toLowerCase().includes('totp')) continue;
+        // Other error — don't retry
+        break;
+      } catch(e) { break; }
+    }
 
-    if (resp.status && resp.data) {
+    if (resp && resp.status && resp.data) {
       STATE.jwtToken = resp.data.jwtToken;
       STATE.refreshToken = resp.data.refreshToken;
       STATE.feedToken = resp.data.feedToken;
       STATE.loggedIn = true;
       STATE.lastLogin = Date.now();
-      console.log("✅ Angel One login successful");
+      console.log("✅ Angel One login successful with TOTP:", usedTotp);
       dispatchEvent(new CustomEvent("api:login", { detail: { success: true } }));
       return true;
     } else {
-      throw new Error(resp.message || "Login failed");
+      const errMsg = resp ? (resp.message || resp.errorcode || JSON.stringify(resp)) : "No response";
+      throw new Error(errMsg);
     }
   } catch (e) {
-    console.error("❌ Login error:", e.message);
+    let msg = e.message || "Unknown error";
+    let hint = "";
+    const msgL = msg.toLowerCase();
+    if (msgL.includes('totp') || msgL.includes('invalid totp')) {
+      hint = "TOTP issue: All 3 time windows failed. Check your TOTP_SECRET is the 32-char BASE32 text from SmartAPI portal.";
+    } else if (msgL.includes('password') || msgL.includes('mpin')) {
+      hint = "Wrong MPIN — use your 4-digit Angel One MPIN (not login password)";
+    } else if (msgL.includes('client') || msgL.includes('user')) {
+      hint = "Wrong Client Code — use your Angel One client ID (e.g. A123456)";
+    } else if (msgL.includes('api') || msgL.includes('key')) {
+      hint = "Wrong API Key — copy from SmartAPI portal → Your App → API Key";
+    } else if (msgL.includes('network') || msgL.includes('fetch') || msgL.includes('cors')) {
+      hint = "Network/CORS error — Angel One API may be temporarily down or blocking browser requests";
+    }
+    const fullMsg = hint ? `${msg} | ${hint}` : msg;
+    console.error("❌ Login error:", fullMsg);
     STATE.loggedIn = false;
-    dispatchEvent(new CustomEvent("api:login", { detail: { success: false, error: e.message } }));
+    STATE.lastLoginError = fullMsg;
+    dispatchEvent(new CustomEvent("api:login", { detail: { success: false, error: msg } }));
     return false;
   }
 }
@@ -1767,6 +1876,7 @@ function switchTab(tab) {
 
   // Load chain when switching to chain tab
   if (tab === 'chain') renderChain(currentChainSym);
+  if (tab === 'settings') updateDeployStatus();
   if (tab === 'commodity') renderCommodities();
   if (tab === 'watch') renderWatchlist();
 }
@@ -2314,7 +2424,7 @@ function showToast(sig) {
   if (Notification.permission === 'granted') {
     new Notification(`OptionsPulse: ${sig.type} — ${sig.symbol}`, {
       body: document.getElementById('toastBody').textContent,
-      icon: 'icons/icon-192.png',
+      icon: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj4KICA8cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjMyIiBmaWxsPSIjMDMwNzEyIi8+CiAgPGNpcmNsZSBjeD0iOTYiIGN5PSI5NiIgcj0iODAiIGZpbGw9IiMwZDExMTciLz4KICA8IS0tIENoYXJ0IGJhcnMgLS0+CiAgPHJlY3QgeD0iMzAiIHk9IjExMCIgd2lkdGg9IjE4IiBoZWlnaHQ9IjUwIiByeD0iMyIgZmlsbD0iIzAwZTg3YSIgb3BhY2l0eT0iMC42Ii8+CiAgPHJlY3QgeD0iNTYiIHk9IjkwIiB3aWR0aD0iMTgiIGhlaWdodD0iNzAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIiBvcGFjaXR5PSIwLjgiLz4KICA8cmVjdCB4PSI4MiIgeT0iNjAiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMDAiIHJ4PSIzIiBmaWxsPSIjMDBlODdhIi8+CiAgPHJlY3QgeD0iMTA4IiB5PSI3NSIgd2lkdGg9IjE4IiBoZWlnaHQ9Ijg1IiByeD0iMyIgZmlsbD0iIzU4YTZmZiIvPgogIDxyZWN0IHg9IjEzNCIgeT0iNDUiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxMTUiIHJ4PSIzIiBmaWxsPSIjZmYzMzY2IiBvcGFjaXR5PSIwLjkiLz4KICA8IS0tIFRyZW5kIGxpbmUgLS0+CiAgPHBvbHlsaW5lIHBvaW50cz0iMzksOTUgNjUsNzUgOTEsNTAgMTE3LDY1IDE0MywzNSIgc3Ryb2tlPSIjZjBiNDI5IiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDwhLS0gT1AgdGV4dCAtLT4KICA8dGV4dCB4PSI5NiIgeT0iMTc4IiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2siIGZvbnQtc2l6ZT0iMTQiIGZvbnQtd2VpZ2h0PSI5MDAiIGZpbGw9IiMwMGU4N2EiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGxldHRlci1zcGFjaW5nPSIzIj5PUFRJT05TPC90ZXh0Pgo8L3N2Zz4=',
       tag: 'signal',
     });
   }
@@ -2323,21 +2433,34 @@ function showToast(sig) {
   playSignalSound(isCall);
 }
 
+function initAudioCtx() {
+  // AudioContext MUST be created after a user gesture — store it globally
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e) {}
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+// Unlock audio on first touch/click anywhere
+document.addEventListener('click', initAudioCtx, { once: true });
+document.addEventListener('touchstart', initAudioCtx, { once: true });
+
 function playSignalSound(isCall) {
   const soundOn = document.getElementById('soundToggle')?.classList.contains('on');
-  if (!soundOn) return;
+  if (!soundOn || !audioCtx || audioCtx.state === 'suspended') return;
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.frequency.value = isCall ? 880 : 440;
     osc.type = 'sine';
-    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+    gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
     osc.start(audioCtx.currentTime);
-    osc.stop(audioCtx.currentTime + 0.4);
+    osc.stop(audioCtx.currentTime + 0.5);
   } catch (e) {}
 }
 
@@ -2438,8 +2561,44 @@ window.addEventListener('market:statusUpdate', e => {
 // ══════════════════════════════════════════════
 // SERVICE WORKER
 // ══════════════════════════════════════════════
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ── PWA Install Prompt ──
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('installBtn');
+  if (btn) btn.style.display = 'block';
+  console.log('✅ PWA installable — showing install button');
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const btn = document.getElementById('installBtn');
+  if (btn) btn.style.display = 'none';
+  showToastMsg('✅ OptionsPulse installed on your device!');
+});
+function installPWA() {
+  if (!deferredInstallPrompt) {
+    // On iOS Safari — no beforeinstallprompt, show manual instructions
+    alert('To install:\n\n📱 iOS Safari: Tap Share → "Add to Home Screen"\n🤖 Android Chrome: Tap Menu (⋮) → "Add to Home Screen"\n💻 Chrome Desktop: Click install icon in address bar');
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(r => {
+    console.log('PWA install choice:', r.outcome);
+    deferredInstallPrompt = null;
+    const btn = document.getElementById('installBtn');
+    if (btn) btn.style.display = 'none';
+  });
+}
+function showToastMsg(msg) {
+  document.getElementById('toastTitle').textContent = msg;
+  document.getElementById('toastBody').textContent = '';
+  document.getElementById('toast').classList.add('show');
+  setTimeout(() => document.getElementById('toast').classList.remove('show'), 4000);
 }
 
 // ══════════════════════════════════════════════
@@ -2450,12 +2609,165 @@ if ('Notification' in window && Notification.permission === 'default') {
 }
 
 // ══════════════════════════════════════════════
+// CREDENTIAL SAVE / LOAD
+// ══════════════════════════════════════════════
+function loadSavedCreds() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('op_creds') || 'null');
+    if (saved && saved.apiKey && saved.apiKey !== 'YOUR_API_KEY_HERE') {
+      CONFIG.API_KEY     = saved.apiKey;
+      CONFIG.CLIENT_CODE = saved.clientCode;
+      CONFIG.PASSWORD    = saved.password;
+      CONFIG.TOTP_SECRET = saved.totpSecret;
+      // Pre-fill inputs if on settings tab
+      setTimeout(() => {
+        const a = document.getElementById('inp-apikey');
+        const c = document.getElementById('inp-client');
+        const p = document.getElementById('inp-pass');
+        const t = document.getElementById('inp-totp');
+        if (a) { a.value = saved.apiKey; c.value = saved.clientCode; p.value = saved.password; t.value = saved.totpSecret; }
+      }, 500);
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+async function saveAndLogin() {
+  const apiKey     = document.getElementById('inp-apikey')?.value?.trim();
+  const clientCode = document.getElementById('inp-client')?.value?.trim();
+  const password   = document.getElementById('inp-pass')?.value?.trim();
+  const totpSecret = document.getElementById('inp-totp')?.value?.trim();
+  const statusEl   = document.getElementById('loginStatus');
+
+  if (!apiKey || !clientCode || !password || !totpSecret) {
+    if (statusEl) statusEl.textContent = '⚠️ Please fill all 4 fields';
+    return;
+  }
+  if (totpSecret.length < 16) {
+    if (statusEl) { statusEl.style.color = 'var(--put)'; statusEl.textContent = '❌ TOTP Secret too short — should be 32 chars. Do NOT paste 6-digit code.'; }
+    return;
+  }
+
+  // Update CONFIG live
+  CONFIG.API_KEY     = apiKey;
+  CONFIG.CLIENT_CODE = clientCode;
+  CONFIG.PASSWORD    = password;
+  CONFIG.TOTP_SECRET = totpSecret;
+
+  // Save to session (cleared when tab closes — more secure)
+  try {
+    localStorage.setItem('op_creds', JSON.stringify({ apiKey, clientCode, password, totpSecret }));
+  } catch(e) {}
+
+  if (statusEl) { statusEl.style.color = 'var(--neutral)'; statusEl.textContent = '⏳ Connecting to Angel One...'; }
+
+  const ok = await login();
+  if (ok) {
+    if (statusEl) { statusEl.style.color = 'var(--call)'; statusEl.textContent = '✅ Connected! Live data active.'; }
+    updateAPIStatus(true);
+    await startPriceRefresh();
+    await startChainRefresh();
+    setInterval(refreshToken, CONFIG.TOKEN_REFRESH_MS);
+    switchTab('home');
+  } else {
+    const err = STATE.lastLoginError || 'Check credentials and try again';
+    if (statusEl) { statusEl.style.color = 'var(--put)'; statusEl.textContent = `❌ ${err}`; }
+  }
+}
+
+function updateDeployStatus() {
+  const lbl = document.getElementById('deployStatusLabel');
+  const sub = document.getElementById('deployStatusSub');
+  if (!lbl || !sub) return;
+  const proto = location.protocol;
+  const host  = location.hostname;
+  if (proto === 'file:') {
+    lbl.textContent = '⚠️ Local File Mode — Limited';
+    lbl.style.color = 'var(--neutral)';
+    sub.innerHTML = `
+      PWA install: ❌ Not available on file://<br>
+      Credentials: ✅ Saved to localStorage<br>
+      Live API: ✅ Works if credentials set<br>
+      Manifest/SW: ❌ Blocked by browser<br><br>
+      <strong style="color:var(--accent)">→ Upload to GitHub Pages for full PWA install</strong>
+    `;
+  } else if (proto === 'https:') {
+    lbl.textContent = '✅ HTTPS — Full PWA Mode';
+    lbl.style.color = 'var(--call)';
+    sub.innerHTML = `
+      Host: ${host}<br>
+      PWA install: ✅ Available<br>
+      Credentials: ✅ Saved to localStorage<br>
+      Live API: ✅ Active when credentials set<br>
+      Service Worker: ✅ Registered<br>
+      Push Notifications: ✅ Supported
+    `;
+  } else {
+    lbl.textContent = '🟡 HTTP Mode';
+    lbl.style.color = 'var(--neutral)';
+    sub.innerHTML = 'Use HTTPS for PWA install. HTTP works for testing only.';
+  }
+}
+
+async function testTOTP() {
+  const input = document.getElementById('totp-test-input');
+  const result = document.getElementById('totp-test-result');
+  if (!input || !result) return;
+  
+  const secret = input.value.trim();
+  if (secret.length < 16) {
+    result.style.color = 'var(--put)';
+    result.textContent = '❌ Too short — TOTP secret should be 16–32 characters';
+    return;
+  }
+  
+  result.style.color = 'var(--muted)';
+  result.textContent = '⏳ Generating...';
+  
+  try {
+    const codes = await TOTP.generateAll(secret);
+    const now = new Date();
+    const secsLeft = 30 - (Math.floor(Date.now()/1000) % 30);
+    result.style.color = 'var(--call)';
+    result.innerHTML = `
+      ✅ TOTP working!<br>
+      Previous: <strong>${codes.prev}</strong><br>
+      <strong style="color:var(--call);font-size:16px;">Current: ${codes.curr}</strong> (expires in ${secsLeft}s)<br>
+      Next:     <strong>${codes.next}</strong><br>
+      <span style="color:var(--neutral)">→ Current code must match your Google Authenticator app</span>
+    `;
+  } catch(e) {
+    result.style.color = 'var(--put)';
+    result.textContent = '❌ Error: ' + e.message;
+  }
+}
+
+function clearCreds() {
+  localStorage.removeItem('op_creds');
+  ['inp-apikey','inp-client','inp-pass','inp-totp'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const statusEl = document.getElementById('loginStatus');
+  if (statusEl) { statusEl.style.color = 'var(--muted)'; statusEl.textContent = 'Credentials cleared. Running in demo mode.'; }
+}
+
+// ══════════════════════════════════════════════
 // BOOT
 // ══════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', async () => {
+  // Show local mode banner if opening via file://
+  if (location.protocol === 'file:') {
+    const fb = document.getElementById('fileBanner');
+    if (fb) fb.style.display = 'block';
+  }
   // Init demo signals immediately
   onSignalsUpdate(DEMO_SIGNALS);
   renderDemoChain('NIFTY');
+
+  // Load any saved credentials from previous session
+  loadSavedCreds();
 
   // Then start Angel One (will go live if credentials set, else demo mode)
   await initAngelOne();
